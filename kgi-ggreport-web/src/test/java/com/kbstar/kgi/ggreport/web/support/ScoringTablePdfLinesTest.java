@@ -181,6 +181,64 @@ public class ScoringTablePdfLinesTest {
         assertNull(ScoringTable.totalOfLines(Arrays.asList(Collections.<String>emptyList())));
     }
 
+    @Test
+    public void 점선_없는_목차_줄은_표_머리가_아니다() {
+        ScoringTable.Result r = ScoringTable.fromPageLines(page(
+                "목 차", "5. 비용 부담 11", "6. 제안서 평가항목 및 세부 평가기준 12", "Ⅳ. 별지 서식 17",
+                "구분 항목 세부 평가 요소 배점 부문",
+                "· 지표 갑 3 정량", "· 지표 을 3 정량", "· 지표 병 5 정량", "합계 100"));
+        assertEquals("구분 항목 세부 평가 요소 배점 부문", r.getRows().get(0).get(0));
+        assertEquals(Integer.valueOf(100), r.getTotal());
+    }
+
+    @Test
+    public void 괄호_배점_줄에서_표가_끊기지_않는다() {
+        ScoringTable.Result r = ScoringTable.fromPageLines(page(
+                "평가부문 평가항목 세부 배점 비고",
+                "가. 지표 갑 30 정량", "나. 지표 을 30 정량", "다. 지표 병 20 정성",
+                "라. 지표 정 (10)", "마. 지표 무 (10)", "합계 100", "5. 다른 장 제목"));
+        assertEquals(7, r.getRows().size());
+        assertEquals(Integer.valueOf(100), r.getTotal());
+    }
+
+    @Test
+    public void 번호만_있는_큰_제목도_다음_번호이고_배점이_이어지면_표_안이다() {
+        ScoringTable.Result r = ScoringTable.fromPageLines(page(
+                "평가항목 세부 배점 비고",
+                "1. 가상 부문 하나", "가. 지표 갑 (8)", "나. 지표 을 (7)", "다. 지표 병 (5)", "소 계 20",
+                "2. 가상 부문 둘", "가. 지표 정 (6)", "나. 지표 무 (4)", "소 계 10", "합계 30",
+                "다. 다른 장 제목"));
+        assertEquals(11, r.getRows().size());
+        assertEquals("2. 가상 부문 둘", r.getRows().get(6).get(0));
+        assertEquals(Integer.valueOf(30), r.getTotal());
+    }
+
+    @Test
+    public void 참고와_평가기준_상자_제목에서_표가_끝난다() {
+        String[] head = {"평가부문 평가항목 세부 배점 비고", "가. 지표 갑 40 정량", "나. 지표 을 30 정량", "다. 지표 병 30 정성", "합계 100"};
+        ScoringTable.Result a = ScoringTable.fromPageLines(page(cat(head, "참고1 계량지표 평가 기준", "BIS기준 4", "AAA 5")));
+        assertEquals(5, a.getRows().size());
+        ScoringTable.Result b = ScoringTable.fromPageLines(page(cat(head, "□ 계량지표 평가기준", "BIS기준 4", "AAA 5")));
+        assertEquals(5, b.getRows().size());
+        ScoringTable.Result c = ScoringTable.fromPageLines(page(
+                "평가부문 평가항목 세부 배점 비고", "가. 지표 갑 40 정량", "나. 지표 을 30 정량", "다. 지표 병 30 정성",
+                "□ 참고 안내 사항", "합계 100"));
+        assertEquals(6, c.getRows().size());   // 키워드 없는 '□' 줄은 끊지 않는다
+    }
+
+    private static String[] cat(String[] a, String... b) {
+        String[] out = new String[a.length + b.length];
+        System.arraycopy(a, 0, out, 0, a.length);
+        System.arraycopy(b, 0, out, a.length, b.length);
+        return out;
+    }
+
+    @Test
+    public void 줄_끝_총점_칸은_합계이고_줄_중간_부문_합계는_아니다() {
+        assertEquals(Integer.valueOf(100), ScoringTable.totalOfLines(rows("· 외화 수수료 계량 5 | 총점 100")));
+        assertNull(ScoringTable.totalOfLines(rows("신용도 합계 25", "소 계 20")));
+    }
+
     /** NEXT 164 — PDF 한 줄이 아주 길고 공백이 많아도(ReDoS 모양) 줄 길이 상한·공백 접기 뒤에 짧게 끝난다. */
     @Test(timeout = 10000)
     public void 긴_공백_줄은_공백을_접고_상한으로_자른_뒤_정규식에_넘긴다() {

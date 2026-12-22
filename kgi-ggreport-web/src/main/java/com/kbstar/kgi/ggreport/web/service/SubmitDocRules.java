@@ -147,7 +147,18 @@ final class SubmitDocRules {
     private static final Pattern TRAIL_PAREN = Pattern.compile("\\(([^()]{1,60})\\)\\s*\\.?\\s*$");
     private static final Pattern PAREN = Pattern.compile("\\(([^()]{1,80})\\)");
     private static final Pattern WORDY = Pattern.compile("[가-힣A-Za-z]");
-    private static final Pattern TOC_TAIL = Pattern.compile("(?:[.·…‥ㆍ・\\-]{3,}|\\s)\\s*\\d{1,3}\\s*(?:p|P|쪽)?\\s*$");
+    // ④ 글자에 붙은 쪽번호 '…제출방법18'도 목차
+    private static final Pattern TOC_TAIL = Pattern.compile("(?:[.·…‥ㆍ・\\-]{3,}|\\s|(?<=[가-힣)]))\\s*\\d{1,3}\\s*(?:p|P|쪽)?\\s*$");
+    // ③ 문장 끝('…신청합니다.')·서식 붙임 머리는 제목이 아니다
+    private static final Pattern SENTENCE_END = Pattern.compile("(?:합니다|하십시오|하시오|한다|없다|바랍니다|야\\s*함|할\\s*것)\\s*[.。]?$");
+    private static final Pattern NON_TITLE_LEAD = Pattern.compile("^(?:붙임|별첨|별지|첨부)\\s*(?:제\\s*)?[\\d:：.]");
+    // ② 쪽번호 줄 '- 2 -', 지참 안내
+    private static final Pattern PAGE_NO = Pattern.compile("^[-‐–—―\\u2011]\\s*\\d{1,3}\\s*[-‐–—―\\u2011]$");
+    private static final Pattern CARRY = Pattern.compile("지참(?:함|할것|하여야함|바람)?[.。]?$");
+    // ⑤ 표 칸형 조건 칸
+    private static final Pattern COND_CELL = Pattern.compile("^(?:해당시|해당시제출|필요시|해당자|해당하는경우)$");
+    private static final Pattern AGENT_ONE = Pattern.compile("^대리인(?:제출시|접수시)$");
+    private static final Pattern AGENT_TAIL = Pattern.compile("^(?:제출시|접수시)$");
     private static final Pattern DOC_TAIL = Pattern.compile(
             "(?:신청서|제안서|요약서|확인서|증명서|증명원|등본|초본|사본|각서|동의서|서약서|위임장|인감계|재무제표|계획서|명세서|자료|증빙서류)$");
     private static final Pattern CELL_FORM = Pattern.compile("^제\\s*\\d{1,2}(?:\\s*-\\s*\\d{1,2})?\\s*호$");
@@ -174,22 +185,46 @@ final class SubmitDocRules {
     }
 
     static boolean isTitle(String t) {
-        if (t.startsWith("※") || t.startsWith("☞") || t.startsWith("*") || t.startsWith("＊")) return false;   // 주의 문구(중랑형 '※ 제출서류 밀봉 … 지참')
         String sq = squeeze(t);
         if (!sq.contains("제출서류") && !sq.contains("구비서류") && !sq.contains("신청서류")) return false;
-        if (TOC_TAIL.matcher(t).find()) return false;                // 목차 줄('… ------ 10'·'… 15p')
+        return titleShape(t);
+    }
+
+    /** 약한 제목(기획 12-22 판정 2) — 핵심 낱말 제목이 하나도 서류를 못 낸 공고에서만 2차로 본다. '입찰서류 제출'·'첨부서류'. */
+    static boolean isWeakTitle(String t) {
+        String sq = squeeze(t);
+        if (!sq.contains("입찰서류제출") && !sq.contains("첨부서류")) return false;
+        return titleShape(t);
+    }
+
+    /** 제목 모양 공통 — 주의 문구·목차 줄·붙임 머리·문장 끝·부수(괄호 밖)가 있는 줄은 제목이 아니다. */
+    private static boolean titleShape(String t) {
+        if (t.startsWith("※") || t.startsWith("☞") || t.startsWith("*") || t.startsWith("＊")) return false;   // 주의 문구(중랑형 '※ 제출서류 밀봉 … 지참')
+        if (TOC_TAIL.matcher(t).find()) return false;                // 목차 줄('… ------ 10'·'… 15p'·'…방법18')
+        if (NON_TITLE_LEAD.matcher(t).find() || SENTENCE_END.matcher(t).find()) return false;   // '붙임 1.…'·'…신청합니다.'
+        if (ANY_COPIES.matcher(t.replaceAll("\\([^()]*\\)", "")).find()) return false;           // '2. …제출서류 각 1부'(서식 붙임 칸) — 괄호 안 부수는 허용
+        String sq = squeeze(t);
         return head(t) != null ? sq.length() <= TITLE_HEAD_MAX : sq.length() <= TITLE_PLAIN_MAX;
     }
 
     /** @throws Late 마감을 넘기면(일부 결과를 내지 않는다). */
     static Parsed parse(List<Line> lines, long deadlineNanos) {
         Map<Integer, Boolean> piiMemo = new HashMap<>();
+        Parsed best = pick(lines, deadlineNanos, piiMemo, false);
+        if (best == null) best = pick(lines, deadlineNanos, piiMemo, true);   // 핵심 제목이 서류를 못 냈을 때만 '입찰서류 제출'·'첨부서류'
+        if (best == null) return new Parsed();
+        best.found = true;
+        dedupe(best);
+        return best;
+    }
+
+    private static Parsed pick(List<Line> lines, long deadlineNanos, Map<Integer, Boolean> piiMemo, boolean weak) {
         List<Parsed> got = new ArrayList<>();
         List<int[]> at = new ArrayList<>();                      // {제목 줄 번호, 머리 급(없으면 9)}
         for (int i = 0; i < lines.size() && got.size() < MAX_TITLES; i++) {
             if (System.nanoTime() - deadlineNanos > 0) throw new Late();
             String tt = lines.get(i).text.trim();
-            if (!isTitle(tt)) continue;
+            if (!(weak ? isWeakTitle(tt) : isTitle(tt))) continue;
             Head th = head(tt);
             got.add(section(lines, i, deadlineNanos, piiMemo));
             at.add(new int[]{i, th == null ? 9 : th.rank});
@@ -200,9 +235,6 @@ final class SubmitDocRules {
             if (p.live() == 0 || wrapsInner(a, got, at)) continue;
             if (best == null || p.live() > best.live()) best = p;   // 같으면 앞 제목(기존과 같음)
         }
-        if (best == null) return new Parsed();
-        best.found = true;
-        dedupe(best);
         return best;
     }
 
@@ -230,6 +262,7 @@ final class SubmitDocRules {
         List<Doc> parent = null;
         String parentName = null;
         boolean parentDone = false;
+        boolean parentReal = false;             // 부모 줄에 부수가 있어 진짜 서류(대시 줄이 부모를 지우지 않는다)
         boolean comma = false;                  // 바로 앞 서류 줄이 쉼표로 끝났다(중랑형 ': 각서 1부, …,' 다음 줄)
         int end = Math.min(lines.size(), ti + 1 + MAX_SECTION_LINES);
         p.stop = end;
@@ -243,6 +276,11 @@ final class SubmitDocRules {
             comma = false;
             if (pii(t, j, dl, piiMemo)) {
                 p.src.add(new Src(no, ln.page, PII, null));
+                continue;
+            }
+            if (PAGE_NO.matcher(t).matches()) {      // 쪽번호 '- 2 -' — 하위 줄도 구역 끝도 아니다
+                p.src.add(new Src(no, ln.page, OTHER, t));
+                comma = cont;                        // 쪽 넘김이 쉼표 이어짐을 끊지 않게
                 continue;
             }
             int cellAt = cellSplit(t);
@@ -283,15 +321,32 @@ final class SubmitDocRules {
                 }
                 List<Doc> made = items(body, group, t, no, ln.page, p);
                 if (h.rank == DASH && parentName != null) {
-                    if (!parentDone) {
-                        drop(p, parent);
-                        parentDone = true;
+                    if (parentReal) {
+                        // 부수가 붙은 진짜 서류 아래 대시 줄 — 부모는 지우지 않는다(서울 ⑦ 형제 묶음 머리, 인천 USB·지참)
+                        if (CARRY.matcher(squeeze(body)).find()) {                // '…지참' 안내는 서류가 아니다
+                            p.notes.add(new Note(CAUTION, cut(body, NOTE_MAX), no));
+                            p.src.add(new Src(no, ln.page, CAUTION, t));
+                            continue;
+                        }
+                        if (made.size() == 1 && isGroupHead(made.get(0)) && nextNumbered(lines, j + 1, end)) {
+                            group = cut(made.get(0).name, FIELD_MAX);              // '- 사업부서 … 서류 (⑧~⑩)' = 뒤 번호 서류들의 묶음 이름
+                            p.src.add(new Src(no, ln.page, GROUP, t));
+                            parentName = null;
+                            last = null;
+                            continue;
+                        }
+                    } else if (!made.isEmpty()) {                                  // 서류가 0건이면 부모를 지우지 않는다
+                        if (!parentDone) {
+                            drop(p, parent);
+                            parentDone = true;
+                        }
+                        for (Doc d : made) d.name = cut(parentName + " - " + d.name, NAME_MAX);
                     }
-                    for (Doc d : made) d.name = cut(parentName + " - " + d.name, NAME_MAX);
                 } else {
                     boolean numbered = h.rank >= 3 && h.rank <= 5;
                     parent = made;
                     parentName = numbered && made.size() == 1 ? made.get(0).name : null;
+                    parentReal = numbered && ANY_COPIES.matcher(t).find();
                     parentDone = false;
                 }
                 last = made;
@@ -580,6 +635,9 @@ final class SubmitDocRules {
         addTitle(p, tl, tl.text.trim(), ti);
         p.stop = stop;
         boolean prevDoc = false;
+        Doc lastDoc = null;                 // 바로 앞 서류(서식 칸을 지나도 유지) — 뒤따르는 '해당 시' 칸을 비고로 붙인다
+        String pendingCond = null;          // 앞선 구분 칸('대리인 / 제출시')이 뒤 서류에 거는 조건
+        int condLeft = 0;                   // 그 조건을 붙일 서류 수 상한(구분 칸 범위를 모르므로 3건)
         for (int j = ti + 1; j < stop; j++) {
             if (System.nanoTime() - dl > 0) throw new Late();
             Line ln = lines.get(j);
@@ -589,31 +647,69 @@ final class SubmitDocRules {
             if (pii(t, j, dl, piiMemo)) {
                 p.src.add(new Src(no, ln.page, PII, null));
                 prevDoc = false;
+                lastDoc = null;
                 continue;
             }
             if (t.startsWith("※") || t.startsWith("☞")) {
                 p.notes.add(new Note(CAUTION, cut(t.substring(1).trim(), NOTE_MAX), no));
                 p.src.add(new Src(no, ln.page, CAUTION, t));
                 prevDoc = false;
+                lastDoc = null;
+                pendingCond = null;
                 continue;
             }
             if (prevDoc && !p.docs.isEmpty() && CELL_FORM.matcher(squeeze(t)).matches()) {
                 Doc d = p.docs.get(p.docs.size() - 1);
                 d.form = joinCut(d.form, t, " ");
                 p.src.add(new Src(no, ln.page, FORM, t));
-                prevDoc = false;
+                prevDoc = false;                 // lastDoc 은 유지(서식 칸 뒤에 조건 칸이 온다)
                 continue;
+            }
+            String sq = squeeze(t);
+            if (lastDoc != null && COND_CELL.matcher(sq).matches()) {       // 비고 칸 '해당 시' → 앞 서류의 조건
+                lastDoc.memo = joinCut(lastDoc.memo, t, "; ");
+                p.src.add(new Src(no, ln.page, MEMO, t));
+                prevDoc = false;
+                lastDoc = null;
+                continue;
+            }
+            if (AGENT_ONE.matcher(sq).matches()) {                           // 구분 칸 '대리인제출시' → 뒤 서류의 조건
+                pendingCond = cut(t, FIELD_MAX);
+                condLeft = 3;
+                p.src.add(new Src(no, ln.page, MEMO, t));
+                prevDoc = false;
+                lastDoc = null;
+                continue;
+            }
+            if ("대리인".equals(sq)) {                                        // 두 줄로 갈린 구분 칸 '대리인' + '제출시'
+                int k = nextNonEmpty(lines, j + 1, stop);
+                if (k >= 0 && AGENT_TAIL.matcher(squeeze(lines.get(k).text)).matches()) {
+                    pendingCond = "대리인 " + squeeze(lines.get(k).text);
+                    condLeft = 3;
+                    p.src.add(new Src(no, ln.page, MEMO, t));
+                    p.src.add(new Src(k + 1, lines.get(k).page, MEMO, lines.get(k).text.trim()));
+                    j = k;
+                    prevDoc = false;
+                    lastDoc = null;
+                    continue;
+                }
             }
             if (cellDoc(t)) {
                 List<Doc> made = items(t, null, t, no, ln.page, p);
                 if (!made.isEmpty()) {
+                    if (pendingCond != null && condLeft > 0) {
+                        for (Doc d : made) d.memo = joinCut(d.memo, pendingCond, "; ");
+                        condLeft--;
+                    }
                     add(p, made, new Src(no, ln.page, ITEM, t));
                     prevDoc = true;
+                    lastDoc = made.get(made.size() - 1);
                     continue;
                 }
             }
             p.src.add(new Src(no, ln.page, OTHER, t));
             prevDoc = false;
+            lastDoc = null;
         }
         return p.live() >= CELL_MIN ? p : base;
     }
@@ -659,6 +755,29 @@ final class SubmitDocRules {
             shorts++;
         }
         return false;
+    }
+
+    /** 대시 줄이 만든 서류 한 건이 '…서류' 로 끝나는 짧은 이름 + 부수·서식 없음 = 형제 묶음 머리. */
+    private static boolean isGroupHead(Doc d) {
+        return d.copies == null && d.form == null && d.name.length() <= 30 && squeeze(d.name).endsWith("서류");
+    }
+
+    /** from 이후 첫 비지 않은 줄이 번호 머리(급 3~5)인가 — 묶음 머리 뒤에는 번호 서류가 이어진다. */
+    private static boolean nextNumbered(List<Line> lines, int from, int end) {
+        for (int k = from; k < end; k++) {
+            String u = lines.get(k).text.trim();
+            if (u.isEmpty()) continue;
+            Head h = head(u);
+            return h != null && h.rank >= 3 && h.rank <= 5;
+        }
+        return false;
+    }
+
+    private static int nextNonEmpty(List<Line> lines, int from, int stop) {
+        for (int k = from; k < stop; k++) {
+            if (!lines.get(k).text.trim().isEmpty()) return k;
+        }
+        return -1;
     }
 
     static boolean isRef(String s) {
