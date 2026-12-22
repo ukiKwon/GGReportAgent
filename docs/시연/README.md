@@ -117,3 +117,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "C:\github\GGReportAgent\kgi
 - **확인**: `"C:\github\GGReportAgent\kgi-ggreport-web\tools\onlyoffice\check_onlyoffice.cmd" 8701` — `/healthcheck`가 `true`면 정상.
 - **앱 설정**(`kgi-ggreport-web\config\application.properties`, git 미추적·PC마다): `ggreport.onlyoffice.enabled=true`, `doc-server-url=http://localhost:8701`, `app-base-url=http://localhost:8080`, `jwt-secret=<위와 같은 값>`, `link-secret=<긴 임의 문자열>`. 이미 있는 키는 중복하지 말고 값만 고친다. 저장 뒤 8080 재기동, 마이그레이션 123 적용 확인: `node kgi-ggreport-web\tools\db\apply-mysql.mjs --status`.
 - **시연PC도 같은 순서**(OS가 같은 1809): 설치 → 설정(JWT는 PC마다 새로 정해도 됨, 그 PC의 application.properties와만 맞으면 된다) → 확인 → 앱 설정.
+
+### G. 시연 전 사용자 손 작업 체크리스트 (12-22 푸시 뒤 남은 것 — 터미널·로그인이 필요해 Claude가 못 하는 것)
+푸시와 무관하지만 시연 전에 끝내야 한다. 끝나면 이 표의 칸에 표시하고, 출력 결과를 Claude에게 붙여 주면 기준 확정·도구 작성으로 이어진다.
+
+| # | 할 일 | 어디서·무엇을 | 끝나면 |
+|---|---|---|---|
+| 1 | **이력 10곳·관심 3곳 기준 확정**(NEXT 231) | 위 **C-1** 명령 3개를 순서대로(`check --emit-baseline`→`verify`→`load`, 비밀번호는 터미널에서 직접 입력, `check`는 종료 코드 1이 정상). 출력 전체를 Claude에게 붙인다 | Claude가 `demo_baseline.json`의 `PENDING`/`PROVISIONAL`을 확정하고 '근로복지공단본부' 이름 일치·사학연금 관심/목표 구분을 정한다 |
+| 2 | **공고 기록 42곳 목록**(NEXT 213) | 12-17 시연 데이터를 넣었던 PC에서 위 **C-2** 두 명령(건수 확인 → `notice_demo_42.tsv` 저장). 이 PC에 42곳이 없으면 건수가 0이니 그 결과만 알려 준다. 시연에서 아카이브 기관 J 시나리오를 보여 줄 때만 필요 | Claude가 '없는 기관만 넣는' 적재 도구를 `tools/demo/`에 만든다. 이 tsv는 실데이터라 `.gitignore`가 막는다(커밋 안 됨) |
+| 3 | **한국부동산원 담당자 변경 요청 54번 정리**(NEXT 230 ⓓ) | 이 요청은 영업팀장(팀장 C)이 대상이라 결재자가 **부장 A(사번 2674805)**다 — 팀장 C로는 승인 단추가 없다. ⓐ승인하려면 부장 A로 로그인 → 머리 띠 [결재함] → 한국부동산원 '담당자 변경' 요청 승인. ⓑ시험용이면 요청자 대리 G(1655734)로 로그인 → 결재함 → 해당 요청 회수. 아무것도 안 하면 이 건의 [담당자 변경]이 계속 '결재 대기 중'으로 막힌다 | 한국부동산원 상세에서 빨간 '결재 대기 중' 문구가 사라지고 담당이 바뀐 것(ⓐ) 또는 단추가 다시 눌리는 것(ⓑ)을 확인 |
+| 4 | **로그인 계정 목록에 DB 사용자 켜기**(이 PC만) | `c:\github\GGReportAgent\kgi-ggreport-web\config\application.properties`에 `ggreport.login.directory.enabled=true` 한 줄 → 8080 재기동 → 로그인 화면 Ctrl+F5. 시연 뒤에는 이 줄을 지우거나 `false`로 돌리고 재기동 | '계정 (팀·직위)' 드롭다운에 기존 임시 계정이 그대로 있고, 그 아래 같은 팀 묶음 끝에 과장H 등 DB 사용자가 덧붙는다 |
+
+로그인 목록은 로컬 MySQL의 가상 인원 DB에서만 켠다(`tools/demo/README.md` 끝 절의 조건 5개). 시연은 단일 PC라 다른 PC에서 8080에 닿는 문제는 없다.

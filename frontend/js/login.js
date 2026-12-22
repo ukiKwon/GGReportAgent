@@ -239,6 +239,11 @@
       return s && s.mode ? s.mode + '|' + (s.emp || s.id || '') : '';
     } catch (e) { return ''; }
   }
+  // 로그인 화면이 /auth/directory 를 부를지 판정. 서버 목록(bootstrap) 도착 전에도 http(s) 페이지면 부른다. file:// 은 고정 목록만.
+  login.directoryFetchOk = function (location) {
+    const p = location && location.protocol;
+    return p === 'http:' || p === 'https:';
+  };
   login.otherTabChanged = function (ev) {
     return !!ev && ev.key === 'tbd.session' && who(ev.oldValue) !== who(ev.newValue);
   };

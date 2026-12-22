@@ -1435,7 +1435,7 @@
       if (keep) roleEl.value = keep;   // 없는 값이면 브라우저가 첫 항목('')로 돌린다
     }
     fillRoleSelect(root.login.groups());
-    if (root.store && typeof root.store.isServerMode === 'function' && root.store.isServerMode() && typeof root.fetch === 'function') {
+    if (typeof root.fetch === 'function' && root.login.directoryFetchOk(root.location)) {
       try {
         root.fetch('/auth/directory').then(function (r) {
           if (!r || !r.ok) return null;   // 404(꺼짐) 등은 고정 목록만 유지

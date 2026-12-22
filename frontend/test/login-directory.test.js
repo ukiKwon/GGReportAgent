@@ -3,6 +3,24 @@ const assert = require('node:assert');
 const login = require('../js/login.js');
 
 function reset() { login.REMOTE.length = 0; }
+
+test('directoryFetchOk: http/https 만 true, file:// 와 없음은 false', function () {
+  assert.strictEqual(login.directoryFetchOk({ protocol: 'http:' }), true);
+  assert.strictEqual(login.directoryFetchOk({ protocol: 'https:' }), true);
+  assert.strictEqual(login.directoryFetchOk({ protocol: 'file:' }), false);
+  assert.strictEqual(login.directoryFetchOk(null), false);
+  assert.strictEqual(login.directoryFetchOk(undefined), false);
+  assert.strictEqual(login.directoryFetchOk({}), false);
+});
+
+test('app.js wireLogin: /auth/directory 호출 블록에 isServerMode 가 없고 directoryFetchOk 를 쓴다', function () {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/app.js'), 'utf8');
+  const i = src.indexOf("root.fetch('/auth/directory')");
+  assert.ok(i > 0);
+  const head = src.slice(Math.max(0, i - 200), i);
+  assert.ok(head.indexOf('directoryFetchOk') >= 0);
+  assert.ok(head.indexOf('isServerMode') < 0);
+});
 function item(emp, name, extra) {
   return Object.assign({ emp_no: emp, name: name, role: '영업팀', position_title: '대리', org_unit_cd: '', org_label: '' }, extra || {});
 }
