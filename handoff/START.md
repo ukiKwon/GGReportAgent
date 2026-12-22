@@ -1,5 +1,5 @@
 ## 2026-12-22(화) 오후 오늘할일 세션 마무리 — 가장 먼저 읽기
-- 커밋 <푸시 커밋>(푸시함). 서버 변경 → mvn package → 8080 재기동. 시험 안내 docs/시험안내/2026-12-22_1600_main_담당자변경결재표시_로그인계정목록.html.
+- 커밋 aba3b971(푸시함). 서버 변경 → mvn package → 8080 재기동. 시험 안내 docs/시험안내/2026-12-22_1600_main_담당자변경결재표시_로그인계정목록.html.
 - 12-23 시연PC: git pull → docs/시연/README.md 'C' 명령 + 순서표. 이미 적재했으면 inst_pack_load → seed_demo_progress → seed_fix_check_dates. OnlyOffice는 README F절 순서(JWT는 그 PC에서 새로 정함). 로그인 DB 목록을 켜려면 그 PC config에만 true, USERS 실명 없음 확인(tools/demo/README 끝 절).
 - 사용자 손 작업 대기: ①bootstrap check --emit-baseline 출력(NEXT 231) ②공고 42곳 SQL 결과 notice_demo_42.tsv(NEXT 213) ③한국부동산원 54번은 영업팀장 본인 건이라 결재자가 부장 A(2674805) — 부장 A로 승인 → 담당자 반영 확인(NEXT 230 ⓓ).
 - 시연 전 남은 문서: 순서표 4-1·4-5·4-6b·4-8, 리허설체크 ③④(NEXT 222).
