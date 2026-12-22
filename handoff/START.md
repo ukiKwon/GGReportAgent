@@ -1,3 +1,7 @@
+## 2026-12-22(화) 밤 최종 시연PC(I010017-052229) 점검 — 가장 먼저 읽기
+- 확인: 브랜치 최신·MySQL 켜짐·Ollama 켜짐(gemma3:4b만, exaone3.5:2.4b 없음)·8080 꺼짐·Python 없음(C:\dev\python 없음)·OnlyOffice 미설치·설치본 C:\dev\_dl\onlyoffice 없음. config 키 대조는 권한으로 막혀 사용자 명령으로 안내.
+- 순서: ①Python 반입 ②ollama pull exaone3.5:2.4b(반입) ③config 키 diff·순서표 0-4 값 ④apply-mysql·계정 SQL·8080 기동·백업 ⑤tools/demo 적재(docs/시연/README.md 5)·검증 ⑥approval-skip=false 재기동 ⑦리허설체크 docs/시연/2026-12-23_시연_리허설체크.md (d). OnlyOffice는 선택(설치본 반입 필요).
+
 ## 2026-12-22(화) 오후 오늘할일 세션 마무리 — 가장 먼저 읽기
 - 커밋 aba3b971(푸시함). 서버 변경 → mvn package → 8080 재기동. 시험 안내 docs/시험안내/2026-12-22_1600_main_담당자변경결재표시_로그인계정목록.html.
 - 12-23 시연PC: git pull → docs/시연/README.md 'C' 명령 + 순서표. 이미 적재했으면 inst_pack_load → seed_demo_progress → seed_fix_check_dates. OnlyOffice는 README F절 순서(JWT는 그 PC에서 새로 정함). 로그인 DB 목록을 켜려면 그 PC config에만 true, USERS 실명 없음 확인(tools/demo/README 끝 절).
