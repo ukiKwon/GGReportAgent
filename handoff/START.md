@@ -1,5 +1,6 @@
 ## 2026-12-22(화) 밤 최종 시연PC(I010017-052229) 점검 — 가장 먼저 읽기
 - 확인: 브랜치 최신·MySQL 켜짐·Ollama 켜짐(gemma3:4b만, exaone3.5:2.4b 없음)·8080 꺼짐·Python 없음(C:\dev\python 없음)·OnlyOffice 미설치·설치본 C:\dev\_dl\onlyoffice 없음. config 키 대조는 권한으로 막혀 사용자 명령으로 안내.
+- 진행(19:30~): Python 3.12.8 설치(C:devpython)·OnlyOffice 설치본 받음(해시·서명 일치, 관리자 설치는 사용자)·link-secret 넣음·시연 데이터 적재·bootstrap check 섬진흥원 외 전부 맞음(리허설체크 끝 줄). 남은 것: OnlyOffice 관리자 설치·jwt-secret, approval-skip=false 재기동, 화면 확인.
 - 순서: ①Python 반입 ②ollama pull exaone3.5:2.4b(반입) ③config 키 diff·순서표 0-4 값 ④apply-mysql·계정 SQL·8080 기동·백업 ⑤tools/demo 적재(docs/시연/README.md 5)·검증 ⑥approval-skip=false 재기동 ⑦리허설체크 docs/시연/2026-12-23_시연_리허설체크.md (d). OnlyOffice는 선택(설치본 반입 필요).
 
 ## 2026-12-22(화) 오후 오늘할일 세션 마무리 — 가장 먼저 읽기
