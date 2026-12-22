@@ -113,6 +113,37 @@ public class ArchiveAiJobsTest {
     }
 
     @Test
+    public void 상세_단계에서_예외가_나면_먼저_낸_요약은_DONE으로_남고_상세만_FAILED이며_실패_감사는_부르지_않는다() {
+        final List<String> seen = Collections.synchronizedList(new ArrayList<String>());
+        ArchiveAiJobs jobs = new ArchiveAiJobs();
+        jobs.setSyncForTest(true);
+        jobs.submitStaged("st", "3361829", new ArchiveAiJobs.Staged() {
+            @Override
+            public ArchiveAiJobs.Result call(java.util.function.Consumer<ArchiveAiJobs.Result> publish) {
+                publish.accept(new ArchiveAiJobs.Result("DONE", null, "m", Collections.<Object>singletonList("요약"), false).withDetail("PENDING", null, null));
+                throw new IllegalStateException("내부 정보");
+            }
+        }, r -> seen.add(r));
+        ArchiveAiJobs.Result r = jobs.get("st").result;
+        assertEquals("요약은 지킨다", "DONE", r.status);
+        assertEquals(1, r.sentences.size());
+        assertEquals("FAILED", r.detailStatus);
+        assertNull(r.details);
+        assertTrue("요약이 나간 뒤의 예외는 실패 감사를 남기지 않는다", seen.isEmpty());
+        // 아무것도 내놓기 전의 예외는 기존대로 LLM_ERROR + 실패 감사
+        jobs.submitStaged("st2", "3361829", new ArchiveAiJobs.Staged() {
+            @Override
+            public ArchiveAiJobs.Result call(java.util.function.Consumer<ArchiveAiJobs.Result> publish) {
+                throw new IllegalStateException("내부 정보");
+            }
+        }, r2 -> seen.add(r2));
+        assertEquals("FAILED", jobs.get("st2").result.status);
+        assertNull(jobs.get("st2").result.detailStatus);
+        assertEquals(Collections.singletonList("LLM_ERROR"), seen);
+        jobs.shutdown();
+    }
+
+    @Test
     public void 풀이_넘치면_LLM_BUSY_실패_감사를_부르고_감사_예외는_삼킨다() throws Exception {
         final List<String> seen = Collections.synchronizedList(new ArrayList<String>());
         ArchiveAiJobs jobs = new ArchiveAiJobs();

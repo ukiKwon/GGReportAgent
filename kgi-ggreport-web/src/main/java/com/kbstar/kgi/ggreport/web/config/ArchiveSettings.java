@@ -62,6 +62,8 @@ public class ArchiveSettings {
     private boolean llmWarmup;
     @Value("${ggreport.archive.llm-async:false}")
     private boolean llmAsync;
+    @Value("${ggreport.archive.llm-detail:false}")
+    private boolean llmDetail;
     @Value("${ggreport.archive.clarify:true}")
     private boolean clarify;
     @Value("${ggreport.archive.clarify-all:true}")
@@ -151,6 +153,8 @@ public class ArchiveSettings {
     public boolean isLlmWarmup() { return llm && llmWarmup; }
     /** 발췌 답을 먼저 주고 AI 문장은 따로 받는다 — llm 이 켜졌을 때만. 코드 기본 꺼짐. */
     public boolean isLlmAsync() { return llm && llmAsync; }
+    /** 회의록 답의 '2. 상세 내용' AI 주제별 정리(사용자 12-22) — llm·llm-async 가 함께 켜졌을 때만. 코드 기본 꺼짐. */
+    public boolean isLlmDetail() { return llm && llmAsync && llmDetail; }
     /** 기관 없이 금고 약정·사업계획만 물으면 '어느 기관인가요?'로 되묻는다. false 면 예전처럼 최근 순 보기. */
     public boolean isClarify() { return clarify; }
     /** 사용자 12-21 — 기관을 못 정하면(없음·2곳 이상·못 찾은 이름) 기록 종류와 상관없이 되묻는다. clarify 가 꺼지면 함께 꺼진다. */

@@ -523,7 +523,7 @@ test('index.html: 새 CSS(.ar-)는 새 hex 색 없이 토큰·color-mix 만 쓰�
   assert.ok(/\.ar-it li \{[^}]*min-height:24px[^}]*font-weight:400[^}]*border:1px solid var\(--line\)[^}]*overflow-wrap:anywhere/.test(css) && /\.ar-it \{[^}]*flex-wrap:wrap/.test(css));
   assert.ok(/\.ar-a \.tg\.tg-mode \{[^}]*font-weight:400/.test(css) && /#ar-aiband \{ margin:0; \}/.test(css));
   assert.ok(!/\.ar-note/.test(css), '답 아래 안내 문장 규칙 없음');
-  assert.ok(/\.ar-new, \.ar-x, \.ar-go, \.ar-retry \{ min-height:32px;/.test(css) && /\.ar-pre \{ min-height:32px;/.test(css));
+  assert.ok(/\.ar-new, \.ar-x, \.ar-go, \.ar-retry \{ min-height:34px;/.test(css) && /\.ar-pre \{ min-height:34px;/.test(css));
   assert.ok(/\.ar-sh h3:focus-visible/.test(css) && /\.ar-formmsg \{[^}]*color:var\(--red\)/.test(css));
 });
 
@@ -941,7 +941,7 @@ test('진행 중 알림(notice): 해석 줄과 별도 줄(p.ar-nt), esc, 없으�
   const h = archive.answerHtml(withAnswer({ interpretation: INTERP, notice: '국민연금공단은 진행 중인 제안이 있습니다.' }));
   assert.ok(h.indexOf('</span></p><p class="ar-nt"><span class="ar-ntk">알림</span> 국민연금공단은 진행 중인 제안이 있습니다.</p>') > 0, '해석 줄 바로 아래 + 앞에 \'알림\' 글자');
   assert.ok(/\.ar-a \.ar-nt \{[^}]*border-left:3px solid var\(--orange\)[^}]*padding:6px 10px|\.ar-a \.ar-nt \{[^}]*padding:6px 10px[^}]*border-left:3px solid var\(--orange\)/.test(HTML), '경고 토큰·왼쪽 3px·여백 6px 10px');
-  assert.ok(/\.ar-a \.ar-nt \{[^}]*font-size:14px[^}]*font-weight:600/.test(HTML));
+  assert.ok(/\.ar-a \.ar-nt \{[^}]*font-size:16px[^}]*font-weight:600/.test(HTML));
   assert.ok(archive.answerHtml(withAnswer({ notice: '<i>n</i>' })).indexOf('<i>n') < 0);
   assert.ok(archive.answerHtml(resp()).indexOf('ar-nt') < 0);
   assert.ok(archive.answerHtml(withAnswer({ notice: null })).indexOf('ar-nt') < 0);
@@ -982,7 +982,7 @@ test('되묻기(R3): 사유 서버 글은 esc, 후보 1곳이어도 단추, 0곳
   assert.ok(archive.answerHtml(one, '', true).indexOf('ar-pick') < 0);
   assert.ok(h.indexOf('</div><p class="ar-ph">목록에 없으면 아래 칸에 기관 이름을 적어 주세요</p>') > h.indexOf('ar-pick'), '후보 단추 뒤 보조 문장');
   assert.ok(archive.answerHtml(one, '', true).indexOf('ar-ph') < 0 && z.indexOf('ar-ph') < 0, '단추가 없으면 보조 문장도 없다');
-  assert.ok(/\.ar-a \.ar-ph \{[^}]*font-size:13px[^}]*color:var\(--muted\)/.test(HTML));
+  assert.ok(/\.ar-a \.ar-ph \{[^}]*font-size:15px[^}]*color:var\(--muted\)/.test(HTML));
   // 되묻는 단계 칩: '(찾지 못함)' 없이, 기관은 '(정하지 못함)', 낱말 칩은 없다
   const cit = { institutions: [], unmatched_institution: '', source: { institution: 'NONE' }, terms: [{ word: '가산금리', hit: false }] };
   const ch = archive.intentHtml(cit, [], true);
@@ -1243,7 +1243,173 @@ test('바뀐 이유: format 이 다르거나 sections 가 비면 지금처럼 se
 
 test('바뀐 이유: 낭독 한 줄은 sections 의 출처 수, 다시 연 답(reopened)도 같은 렌더(answerHtml 하나를 쓴다)', function () {
   assert.ok(archive.liveText(crResp()).indexOf('출처 2개') > 0);
-  assert.ok(/archive\.aiTurnAnswerHtml\(t, S\.rid, i !== lastIdx \|\| !!t\.reopened\)/.test(SRC) && /return archive\.answerHtml\(r, openRid, noPick\)/.test(SRC), 'paintLog 가 reopened 답에도 같은 answerHtml(aiTurnAnswerHtml 경유)');
+  assert.ok(/archive\.answerHtml3\(t\.resp, \{ openRid: S\.rid, noPick: i !== lastIdx \|\| !!t\.reopened,/.test(SRC) && /return archive\.answerHtml\(r, openRid, noPick\)/.test(SRC), 'paintLog 가 reopened 답에도 같은 렌더(answerHtml3 → aiTurnAnswerHtml → answerHtml 경유)');
+});
+
+// ── 12-22 3단 답: 1. 요약 내용 / 2. 상세 내용 / 3. 출처(항상 마지막 문단) ──
+function s3parts(h) {
+  const i1 = h.indexOf('1. 요약 내용'), i2 = h.indexOf('2. 상세 내용'), i3 = h.indexOf('3. 출처');
+  return { i1: i1, i2: i2, i3: i3, sum: h.slice(i1, i2), det: h.slice(i2, i3), src: h.slice(i3) };
+}
+function cnt(h, s) { return h.split(s).length - 1; }
+
+test('3단: 일반 발췌 답은 1. 요약 내용 → 2. 상세 내용(칩 없음) → 3. 출처(칩 단추, 마지막)', function () {
+  const h = archive.answerHtml3(resp(), {});
+  const p = s3parts(h);
+  assert.ok(p.i1 >= 0 && p.i1 < p.i2 && p.i2 < p.i3);
+  assert.ok(p.det.indexOf('ar-chip') < 0 && p.det.indexOf('data-rid') < 0, '상세에는 항목별 칩이 없다');
+  assert.ok(p.det.indexOf('금리 우대 폭을 협의했습니다.') > 0 && p.det.indexOf('기록 발췌') > 0);
+  assert.strictEqual(cnt(p.src, 'data-rid="' + CITE.id + '"'), 1);
+  assert.strictEqual(cnt(p.src, 'data-rid="' + MIN.id + '"'), 1);
+  assert.ok(p.src.indexOf('<button type="button" class="ar-chip') > 0);
+  assert.strictEqual(cnt(h, '<h4'), 3);
+  assert.ok(/<\/p><\/div>$/.test(h) && p.src.indexOf('ar-sent') < 0 && p.src.indexOf('ar-cnt') < 0, '출처가 마지막 문단');
+});
+
+test('3단: 같은 cite_id 가 여러 문장에 있어도 출처 칩은 한 번(cite_id 기준 중복 제거)', function () {
+  const r = resp({ answer: { mode: 'EXTRACT', sentences: [{ text: '가', cite_ids: ['c1'] }, { text: '나', cite_ids: ['c1', 'c1'] }, { text: '다', cite_ids: ['c1'] }] } });
+  const p = s3parts(archive.answerHtml3(r, {}));
+  assert.strictEqual(cnt(p.src, '<button type="button" class="ar-chip'), 1);
+});
+
+test('3단: AI 대기 줄은 요약 안(상세 앞), 3. 출처 뒤에는 없다', function () {
+  const h = archive.answerHtml3(resp(), { aiPendingMs: 12400 });
+  const p = s3parts(h);
+  assert.ok(p.sum.indexOf('ar-aiw') > 0 && p.sum.indexOf('AI가 답을 쓰는 중… 12초') > 0);
+  assert.ok(p.det.indexOf('ar-aiw') < 0 && p.src.indexOf('ar-aiw') < 0);
+});
+
+test('3단: AI 문장(aiAdd)이 도착하면 요약이 AI 문장+이름표, 출처는 발췌·AI 합집합, 없는 cite_id 는 버린다', function () {
+  const add = { sentences: [{ text: 'AI 요약 문장입니다.', cite_ids: ['c1', 'c9'] }], model: 'm1', ai_estimate_inputs: false };
+  const h = archive.answerHtml3(resp(), { aiAdd: add });
+  const p = s3parts(h);
+  assert.ok(p.sum.indexOf('AI 요약 문장입니다.') > 0 && p.sum.indexOf('>AI 요약<') > 0 && p.sum.indexOf('title="m1"') > 0);
+  assert.ok(p.sum.indexOf('이 사실을 찾았습니다') < 0 && p.sum.indexOf('건을 찾았습니다') < 0, '규칙문은 AI 문장으로 교체된다');
+  assert.ok(p.det.indexOf('금리 우대 폭을 협의했습니다.') > 0);
+  assert.strictEqual(cnt(p.src, '<button type="button" class="ar-chip'), 2);
+  assert.strictEqual(cnt(p.src, 'data-rid="' + CITE.id + '"'), 1);
+  assert.strictEqual(cnt(p.src, 'data-rid="' + MIN.id + '"'), 1);
+});
+
+test('3단: 규칙 요약 — 기관·종류·건수·날짜 범위 한 줄, 둘째 줄은 건수 줄(최근 순 N건 (전체 M건)), 알림은 요약 맨 아래 작은 줄, 해석 줄은 상세 머리', function () {
+  const r = resp({ intent: { browse: true }, counts: { records: 12, matched: 11, shown: 8 },
+    answer: Object.assign({}, resp().answer, { interpretation: '교육청 이사회 기록으로 이해하고 찾았습니다.', notice: '서울특별시교육청은 진행 중인 제안이 있습니다.' }) });
+  const line = archive.summaryRuleText(r);
+  assert.ok(line.indexOf('서울특별시교육청') === 0 && line.indexOf('8건을 찾았습니다') > 0 && line.indexOf('(2026-11-03 ~ 2026-11-10)') > 0 && line.indexOf(archive.kindLabel('MEMO')) > 0, line);
+  const p = s3parts(archive.answerHtml3(r, {}));
+  assert.ok(p.sum.indexOf('최근 순 8건 (전체 11건)') > 0);
+  assert.ok(p.sum.indexOf('ar-nts') > p.sum.indexOf('ar-cnt') && p.sum.indexOf('진행 중인 제안이 있습니다') > 0, '알림은 요약 맨 아래');
+  assert.ok(p.det.indexOf('이해하고 찾았습니다') > 0 && p.sum.indexOf('이해하고 찾았습니다') < 0, '해석 줄은 상세 머리');
+});
+
+test('3단: 되물음·이력 없음·문장 0개(못 찾음)는 3단을 적용하지 않고 기존 출력 그대로', function () {
+  const cl = { query_id: 'aq-c', answer: { mode: 'CLARIFY', message: '어느 기관인가요?' }, citations: [], counts: { records: 0, matched: 0 } };
+  const nh = { query_id: 'aq-n', answer: { mode: 'NO_HISTORY', message: null }, citations: [] };
+  const nf = resp({ answer: { mode: 'NOT_FOUND', sentences: [], message: null }, citations: [], counts: { records: 12, matched: 0 } });
+  [cl, nh, nf].forEach(function (r) {
+    const h = archive.answerHtml3(r, { openRid: '', noPick: false });
+    assert.strictEqual(h, archive.answerHtml(r, '', false));
+    assert.ok(h.indexOf('3. 출처') < 0 && h.indexOf('ar-s3') < 0);
+  });
+});
+
+test('3단: 변경 이유 답은 기존 절(바뀐 이유·근거)을 유지하고 끝에 3. 출처 칩 문단만 덧붙인다', function () {
+  const h = archive.answerHtml3(crResp(), {});
+  const at = h.lastIndexOf('<h4 class="ar-s3h">3. 출처</h4>');
+  assert.ok(h.indexOf('<h4 class="cr-h">바뀐 이유</h4>') >= 0 && h.indexOf('<h4 class="cr-h">근거</h4>') >= 0);
+  assert.ok(at > h.indexOf('<h4 class="cr-h">근거</h4>') && h.indexOf('1. 요약 내용') < 0);
+  const src = h.slice(at);
+  assert.strictEqual(cnt(src, 'data-rid="' + CITE.id + '"'), 1);
+  assert.strictEqual(cnt(src, 'data-rid="' + MIN.id + '"'), 1);
+  assert.ok(src.indexOf('class="ar-chip') > 0 && /<\/p><\/div>$/.test(h));
+});
+
+test('3단: 문장·AI 문장·발췌의 < & 는 esc 를 거친다', function () {
+  const r = resp({ answer: { mode: 'EXTRACT', sentences: [{ text: '<script>x</script> & 가', cite_ids: ['c1'] }] } });
+  const h = archive.answerHtml3(r, { aiAdd: { sentences: [{ text: '<img src=x onerror=1>', cite_ids: ['c1'] }], model: '<m>' } });
+  assert.ok(h.indexOf('<script>') < 0 && h.indexOf('<img') < 0 && h.indexOf('title="<m>"') < 0);
+  assert.ok(h.indexOf('&lt;script&gt;') > 0 && h.indexOf('&lt;img') > 0);
+  const llm = resp({ answer: { mode: 'LLM', sentences: [{ text: 'AI <b>', cite_ids: ['c1'] }], model: 'm' }, citations: [Object.assign({}, CITE, { snippet: '<u>발췌</u>' })] });
+  const h2 = archive.answerHtml3(llm, {});
+  assert.ok(h2.indexOf('<u>') < 0 && h2.indexOf('&lt;u&gt;발췌') > 0 && h2.indexOf('AI <b>') < 0);
+});
+
+// ── 12-22 같은 회의록 출처 칩 합치기 ──
+const MIN2 = Object.assign({}, MIN, { cite_id: 'c3', id: 'MINI~7~3', author: null, snippet: '결정: 금리 협의' });
+const MIN8 = Object.assign({}, MIN, { cite_id: 'c4', id: 'MINU~8~1', date: '2026-12-09', snippet: '다른 회의' });
+function minResp(cites, ids) {
+  return resp({ answer: { mode: 'EXTRACT', sentences: [{ text: '가', cite_ids: ids }], message: null }, citations: cites });
+}
+
+test('출처 합치기: 같은 회의록(MINU~7~12·MINI~7~3)은 칩 1개, 글 이사회 회의록_기관명_날짜, 메모 칩은 따로', function () {
+  const h = archive.answerHtml3(minResp([CITE, MIN, MIN2], ['c1', 'c2', 'c3']), {});
+  const src = s3parts(h).src;
+  assert.strictEqual(cnt(src, '<button type="button" class="ar-chip'), 2);
+  assert.ok(src.indexOf('>' + archive.kindLabel('MINUTES') + '_서울특별시교육청_2026-11-10</button>') > 0);
+  assert.ok(src.indexOf('data-grp="M7"') > 0 && src.indexOf('data-rid="MINU~7~12"') > 0 && src.indexOf('data-rid="MINI~7~3"') < 0);
+  assert.strictEqual(cnt(src, 'data-rid="' + CITE.id + '"'), 1);
+});
+
+test('출처 합치기: 회의록이 둘이면 칩 2개, id 형식이 틀리면 cite 마다 1개, 기관 이름이 비면 이름 없이', function () {
+  const src = s3parts(archive.answerHtml3(minResp([MIN, MIN8], ['c2', 'c4']), {})).src;
+  assert.strictEqual(cnt(src, 'data-grp="M'), 2);
+  const bad = Object.assign({}, MIN, { cite_id: 'c5', id: 'MINU~x' });
+  const bad2 = Object.assign({}, MIN, { cite_id: 'c6', id: 'MINU~y' });
+  const s2 = s3parts(archive.answerHtml3(minResp([bad, bad2], ['c5', 'c6']), {})).src;
+  assert.strictEqual(cnt(s2, '<button type="button" class="ar-chip'), 2);
+  assert.strictEqual(cnt(s2, 'data-grp='), 0);
+  assert.strictEqual(archive.groupLabel({ institution_name: '', date: '2026-11-10' }), archive.kindLabel('MINUTES') + '_2026-11-10');
+});
+
+test('패널: group 이 있으면 같은 회의록 기록 N건 목록(data-act="grp"), 현재 기록 aria-current, 값은 esc, group 이 없으면 기존 출력', function () {
+  const rec = Object.assign({}, REC, { kind: 'MINUTES', id: 'MINU~7~12', record: Object.assign({}, REC.record, { id: 'MINU~7~12' }) });
+  const g2 = Object.assign({}, MIN2, { snippet: '<img src=x onerror=1>' });
+  const h = archive.panelHtml(rec, [], [MIN, g2]);
+  assert.strictEqual(cnt(h, 'data-act="grp"'), 2);
+  assert.ok(h.indexOf('같은 회의록 기록 2건') > 0 && h.indexOf('aria-current="true"') > 0);
+  assert.ok(h.indexOf('<img') < 0 && h.indexOf('&lt;img') > 0);
+  assert.ok(h.indexOf('>' + archive.kindLabel('MINUTES') + '_서울특별시교육청_') > 0);
+  assert.strictEqual(archive.panelHtml(rec, []), archive.panelHtml(rec, [], []));
+  assert.ok(archive.panelHtml(rec, []).indexOf('data-act="grp"') < 0);
+});
+
+// ── 12-22 상세 내용 AI 주제별 정리 ──
+const DET = [
+  { text: '금리 인하를 요청했습니다.', cite_ids: ['c2'], ai_estimate: false, topic: '금리 본안', who: '간사' },
+  { text: '출연금 규모를 <b>우려</b>했습니다.', cite_ids: ['c3'], ai_estimate: true, topic: '', who: '' },
+  { text: '추가 협의가 필요합니다.', cite_ids: ['c2'], ai_estimate: false, topic: '금리 본안', who: '이사 1' }
+];
+
+test('상세 AI 정리: 주제 소제목·발언자 굵게·그 밖의 내용(맨 끝), 발췌는 접어 두고, 상세에 칩 없음, 출처에 details cite 포함', function () {
+  const add = { sentences: [{ text: 'AI 요약 문장입니다.', cite_ids: ['c1'] }], model: 'm1', details: DET };
+  const h = archive.answerHtml3(minResp([CITE, MIN, MIN8], ['c1']), { aiAdd: add });
+  const p = s3parts(h);
+  assert.ok(p.det.indexOf('<h5 class="ar-dth">금리 본안</h5>') > 0 && cnt(p.det, 'class="ar-dth"') === 2);
+  assert.ok(p.det.indexOf('<b class="ar-who">간사</b>') > 0 && p.det.indexOf('<b class="ar-who">이사 1</b>') > 0);
+  assert.ok(p.det.indexOf('그 밖의 내용') > p.det.indexOf('금리 본안'), '주제 없음은 맨 끝');
+  assert.ok(p.det.indexOf('<details class="ar-raw"><summary>기록 발췌 보기</summary>') > 0 && p.det.indexOf('</details>') > p.det.indexOf('기록 발췌 보기') + 20, '접은 안에 기존 본문');
+  assert.ok(p.det.indexOf('AI 정리') > 0);
+  assert.ok(p.det.indexOf('<b>우려') < 0 && p.det.indexOf('&lt;b&gt;우려') > 0, 'esc');
+  assert.ok(p.det.indexOf('data-rid') < 0 && p.det.indexOf('<button') < 0);
+  assert.ok(p.src.indexOf('data-grp="M7"') > 0, 'details 의 c2 가 출처에 들어온다');
+  assert.strictEqual(archive.detailHtml(null), '');
+});
+
+test('상세 AI 정리: details 없이 detailWaitMs 만 있으면 대기 줄은 상세 안(요약에는 없음), details 가 없으면 기존 발췌 그대로', function () {
+  const add = { sentences: [{ text: 'AI 요약 문장입니다.', cite_ids: ['c1'] }], model: 'm1' };
+  const p = s3parts(archive.answerHtml3(resp(), { aiAdd: add, detailWaitMs: 12400 }));
+  assert.ok(p.det.indexOf('ar-aiw') > 0 && p.det.indexOf('AI가 답을 쓰는 중… 12초') > 0 && p.sum.indexOf('ar-aiw') < 0);
+  const q = s3parts(archive.answerHtml3(resp(), { aiAdd: add }));
+  assert.ok(q.det.indexOf('ar-raw') < 0 && q.det.indexOf('ar-aiw') < 0 && q.det.indexOf('금리 우대 폭을 협의했습니다.') > 0);
+});
+
+test('연결 소스: startAi 는 detail_status PENDING 이면 again() 으로 폴링을 잇고, 칩 클릭은 data-grp 를 쓴다', function () {
+  assert.ok(/d\.detail_status === 'PENDING'[\s\S]{0,300}again\(\); return;\s*\}\s*stopAi\(\);/.test(SRC), 'PENDING 분기(again) 뒤에 stopAi');
+  const bi = SRC.indexOf("d.status === 'DONE' && d.ai && Array.isArray(d.ai.sentences)");
+  const pi = SRC.indexOf("d.detail_status === 'PENDING'", bi);
+  assert.ok(bi > 0 && pi > bi && SRC.slice(bi, pi).indexOf('stopAi()') < 0, 'PENDING 확인 전에는 stopAi 를 부르지 않는다');
+  assert.ok(SRC.indexOf("chip.getAttribute('data-grp')") > 0 && SRC.indexOf("a === 'grp'") > 0);
+  assert.ok(/\.ar-chip\[data-grp\]/.test(HTML) && /\.ar-dth/.test(HTML) && /\.ar-gi\b/.test(HTML));
 });
 
 // ── 12-22 발췌 먼저, AI 문장 나중(폴링) ──
@@ -1288,7 +1454,7 @@ test('AI 폴링 DONE: 발췌를 먼저 그리고 대기 줄이 보이다가, DON
   await sendQ(s, '기준금리 확정');
   let log = s.els['ar-log'].innerHTML;
   assert.ok(log.indexOf('발췌 문장') >= 0 && log.indexOf('기록 발췌') >= 0, '발췌 답이 먼저');
-  assert.ok(log.indexOf('<p class="ar-aiw" aria-busy="true">AI가 답을 쓰는 중…</p>') > log.indexOf('발췌 문장'), '대기 줄은 본문 아래, 같은 카드 안');
+  assert.ok(log.indexOf('<p class="ar-aiw" aria-busy="true">AI가 답을 쓰는 중…</p>') > log.indexOf('1. 요약 내용') && log.indexOf('ar-aiw') < log.indexOf('3. 출처'), '3단: 대기 줄은 요약 안, 출처 앞');
   assert.ok(log.indexOf('AI 요약') < 0);
   await waitFor(function () { return s.els['ar-log'].innerHTML.indexOf('AI 문장입니다.') >= 0; });
   await sleep(50);
@@ -1298,6 +1464,26 @@ test('AI 폴링 DONE: 발췌를 먼저 그리고 대기 줄이 보이다가, DON
   assert.ok(log.indexOf('ar-aiw') < 0, '대기 줄은 내려간다');
   assert.strictEqual(aiGets(s), 3, 'DONE 에서 폴링이 멈춘다');
   assert.strictEqual(s.els['ar-live'].textContent, archive.AI_DONE_LIVE);
+  s.ar.unmount();
+});
+
+test('AI 폴링 요약 DONE + 상세 PENDING: 요약 먼저 보이고 대기 줄·폴링이 이어지다가, 두 번째 응답에서 상세가 오고 대기 줄이 내려간다', async function () {
+  let k = 0;
+  const sumAi = { sentences: [{ text: 'AI 요약 문장입니다.', cite_ids: ['c1'], ai_estimate: false }], model: 'm1', ai_estimate_inputs: false };
+  const s = loadScreen({ [Q]: HIST_OK, [P]: PRE_OK, [POSTK]: function () { return { status: 200, data: pendResp() }; },
+    [GETAI]: function () { k += 1; return k < 2 ? { status: 200, data: { status: 'DONE', detail_status: 'PENDING', elapsed_ms: 100, fallback_cd: null, ai: sumAi } }
+      : { status: 200, data: { status: 'DONE', detail_status: 'DONE', elapsed_ms: 900, fallback_cd: null, ai: Object.assign({}, sumAi, { details: DET }) } }; } });
+  s.ar.AI_POLL_MS = 5;
+  s.ar.mount(); await flush();
+  await sendQ(s, '기준금리 확정');
+  await waitFor(function () { return s.els['ar-log'].innerHTML.indexOf('AI 요약 문장입니다.') >= 0; });
+  const mid = s.els['ar-log'].innerHTML;
+  if (k < 2) assert.ok(mid.indexOf('ar-aiw') >= 0, '상세를 기다리는 동안 대기 줄 유지');
+  await waitFor(function () { return s.els['ar-log'].innerHTML.indexOf('금리 인하를 요청했습니다.') >= 0; });
+  await sleep(50);
+  const log = s.els['ar-log'].innerHTML;
+  assert.ok(log.indexOf('ar-aiw') < 0, '상세가 오면 대기 줄이 내려간다');
+  assert.strictEqual(aiGets(s), 2, '두 번째 응답에서 폴링이 멈춘다(첫 응답에서 끊기지 않음)');
   s.ar.unmount();
 });
 
@@ -1567,7 +1753,8 @@ test('일반 답 kind=SENTENCES(또는 kind 없음)는 지금처럼 aiAddHtml �
     await sendQ(s, '기준금리 확정');
     await waitFor(function () { return s.els['ar-log'].innerHTML.indexOf('AI 문장입니다.') >= 0; });
     const log = s.els['ar-log'].innerHTML;
-    assert.ok(log.indexOf('class="ar-ai"') >= 0 && log.indexOf('AI 문장입니다.') < log.indexOf('발췌 문장'), '[' + kind + '] 답 위에 덧붙임');
+    assert.ok(log.indexOf('1. 요약 내용') >= 0 && log.indexOf('1. 요약 내용') < log.indexOf('AI 문장입니다.') && log.indexOf('AI 문장입니다.') < log.indexOf('2. 상세 내용') &&
+      log.indexOf('2. 상세 내용') < log.indexOf('발췌 문장'), '[' + kind + '] 일반 답은 3단 — AI 문장이 요약에, 발췌는 상세에');
     s.ar.unmount();
   }
 });

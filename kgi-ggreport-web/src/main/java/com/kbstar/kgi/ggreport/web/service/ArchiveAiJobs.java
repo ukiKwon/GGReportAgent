@@ -37,18 +37,37 @@ public class ArchiveAiJobs {
         final boolean aiEstimateInputs;
         /** SENTENCES(일반 답의 AI 문장들) | SUMMARY(변경 이유 틀의 '1. 바뀐 이유' 요약 한 줄 — sentences 에 그 한 줄만). */
         final String kind;
+        /** 회의록 답의 상세 정리(2단계) 진행 — null(2단계 없음)|PENDING|DONE|FAILED. */
+        final String detailStatus;
+        /** 상세 정리 항목(text·cite_ids·ai_estimate·topic·who) — detailStatus 가 DONE 일 때만. */
+        final List<Object> details;
+        /** 상세 정리 실패 사유(응답에는 싣지 않는다). */
+        final String detailReason;
 
         Result(String status, String reason, String model, List<Object> sentences, boolean aiEstimateInputs) {
             this(status, reason, model, sentences, aiEstimateInputs, "SENTENCES");
         }
 
         Result(String status, String reason, String model, List<Object> sentences, boolean aiEstimateInputs, String kind) {
+            this(status, reason, model, sentences, aiEstimateInputs, kind, null, null, null);
+        }
+
+        private Result(String status, String reason, String model, List<Object> sentences, boolean aiEstimateInputs, String kind,
+                       String detailStatus, List<Object> details, String detailReason) {
             this.status = status;
             this.reason = reason;
             this.model = model;
             this.sentences = sentences;
             this.aiEstimateInputs = aiEstimateInputs;
             this.kind = kind;
+            this.detailStatus = detailStatus;
+            this.details = details;
+            this.detailReason = detailReason;
+        }
+
+        /** 같은 요약 결과에 상세 정리 상태만 바꾼 사본. */
+        Result withDetail(String st, List<Object> ds, String why) {
+            return new Result(status, reason, model, sentences, aiEstimateInputs, kind, st, ds, why);
         }
 
         static Result fail(String reason) {
@@ -97,6 +116,20 @@ public class ArchiveAiJobs {
 
     /** 작업을 등록하고 풀에 넣는다. 풀이 넘치면 바로 LLM_BUSY, 작업 예외는 LLM_ERROR(본문·메시지 없음) — 두 경우 모두 onFail 로 실패 감사를 남긴다. */
     void submit(String queryId, String empNo, final Callable<Result> work, final FailAudit onFail) {
+        submitStaged(queryId, empNo, new Staged() {
+            @Override
+            public Result call(java.util.function.Consumer<Result> publish) throws Exception {
+                return work.call();
+            }
+        }, onFail);
+    }
+
+    /** 2단계 작업 — 첫 결과(요약)를 publish 로 먼저 내놓고 이어서 일한 뒤 최종 결과를 돌려준다. */
+    interface Staged {
+        Result call(java.util.function.Consumer<Result> publish) throws Exception;
+    }
+
+    void submitStaged(String queryId, String empNo, final Staged work, final FailAudit onFail) {
         final Job job = new Job(empNo);
         synchronized (jobs) {
             purge();
@@ -110,10 +143,9 @@ public class ArchiveAiJobs {
         if (syncForTest) {   // 시험 전용 — 호출 스레드에서 바로 돈다(@Transactional 시험의 같은 트랜잭션 안에서 감사 기록을 볼 수 있게)
             Result r;
             try {
-                r = work.call();
+                r = work.call(publisher(job));
             } catch (Exception e) {
-                r = Result.fail("LLM_ERROR");
-                audit(onFail, "LLM_ERROR");
+                r = failedResult(job, onFail);
             }
             job.result = r;
             return;
@@ -124,11 +156,10 @@ public class ArchiveAiJobs {
                 public void run() {
                     Result r;
                     try {
-                        r = work.call();
-                    } catch (Exception e) {
+                        r = work.call(publisher(job));
+                    } catch (Throwable e) {   // Error 계열도 — 요약 DONE 뒤라면 상세를 FAILED 로 표시해 폴링이 멈추지 않게(security F-4)
                         LOG.warn("archive-ai job failed: cause={}", e.getClass().getSimpleName());
-                        r = Result.fail("LLM_ERROR");
-                        audit(onFail, "LLM_ERROR");
+                        r = failedResult(job, onFail);
                     }
                     job.result = r;
                 }
@@ -137,6 +168,28 @@ public class ArchiveAiJobs {
             job.result = Result.fail("LLM_BUSY");
             audit(onFail, "LLM_BUSY");
         }
+    }
+
+    private static java.util.function.Consumer<Result> publisher(final Job job) {
+        return new java.util.function.Consumer<Result>() {
+            @Override
+            public void accept(Result x) {
+                job.result = x;
+            }
+        };
+    }
+
+    /**
+     * 작업 예외의 결과 — 이미 DONE 을 내놓은 뒤(요약은 나갔다)면 요약을 지키고 상세만 FAILED, 실패 감사도 남기지 않는다.
+     * 아무것도 내놓기 전이면 지금까지처럼 LLM_ERROR 결과와 실패 감사.
+     */
+    private static Result failedResult(Job job, FailAudit onFail) {
+        Result prev = job.result;
+        if (prev != null && "DONE".equals(prev.status)) {
+            return prev.withDetail("FAILED", null, "LLM_ERROR");
+        }
+        audit(onFail, "LLM_ERROR");
+        return Result.fail("LLM_ERROR");
     }
 
     /** 실패 감사 — 기록이 또 실패해도 예외를 던지지 않는다(클래스 이름만 로그). */

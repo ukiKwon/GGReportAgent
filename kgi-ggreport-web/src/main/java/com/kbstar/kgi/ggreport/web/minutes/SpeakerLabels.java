@@ -14,6 +14,7 @@ import java.util.regex.Pattern;
  *
  * <p>유지 조건(security B2): 라벨은 회의록 상세·원문·미리보기 응답에만 싣는다. 목록 API, 020 탭 건수, ACT·ACCESS_LOG detail,
  * 오류 응답에는 싣지 않는다(접근 이력은 건수만). <b>여러 회의록에 걸친 라벨 검색·모아 보기는 만들지 않는다 — 추가하려면 security 재검토.</b>
+ * 승인된 예외: 회의록 답 AI 상세 정리(llm-detail)는 사용자가 이미 받은 인용 기록의 이름표만 인용 안에서 같은 사용자 모델 입력·응답에 쓰며 DB·로그에 저장하지 않는다(security 12-22 승인).
  */
 public final class SpeakerLabels {
     public static final int MAX_CHARS = 20;

@@ -602,7 +602,7 @@
     return '<li><span class="ar-dir">' + dir + '</span> <span class="ar-d">' + esc(x.date) + '</span>' + (x.author ? ' ' + esc(x.author) : '') +
       '<span class="ar-nbt">' + esc(clip(x.text, 80)) + '</span></li>';
   }
-  archive.panelHtml = function (d, terms) {
+  archive.panelHtml = function (d, terms, group) {
     const x = d || {};
     const rec = x.record || {};
     const who = [rec.author, rec.team].map(str).filter(Boolean).join(' · ');
@@ -625,11 +625,22 @@
     const target = archive.detailTarget(x.detail_link);
     const nbTitle = { MINUTES: '같은 회의록의 앞뒤 기록', SELECTION: '같은 기관의 다른 약정', PLAN: '같은 사업계획의 다른 항목', ATTEND: '같은 건의 다른 행사' }[x.kind] || '같은 항목의 앞뒤 기록';
     const aiTag = x.ai_estimate ? (m ? m.tagHtml('ai') : '<span class="tg tg-ai">AI 추정</span>') : '';
-    return '<div class="ar-sh"><div class="ar-st"><h3 id="ar-side-h" tabindex="-1">' + esc(archive.chipLabel({ kind: x.kind, date: rec.date, label: x.item_label, author: rec.author })) + '</h3>' + aiTag + '</div>' +
+    // 같은 회의록에서 인용한 기록 묶음(group) — 머리 글은 묶음 칩과 같고, 인용 기록 목록(.ar-gi 단추)을 원문 아래에 둔다.
+    const grp = x.kind === 'MINUTES' && Array.isArray(group) && group.length ? group : null;
+    const head = grp ? archive.groupLabel({ institution_name: x.institution_name, date: rec.date })
+      : archive.chipLabel({ kind: x.kind, date: rec.date, label: x.item_label, author: rec.author });
+    const curId = str(rec.id || x.id);
+    const grpHtml = grp && grp.length > 1 ? '<section class="ar-nb ar-grp" aria-label="이 답에서 인용한 같은 회의록 기록"><h4>같은 회의록 기록 ' + grp.length + '건</h4><ul class="ar-nbl">' +
+      grp.map(function (g) {
+        const w = /^MINI~/.test(str(g.id)) ? '회의 정리' : str(g.author);
+        return '<li><button type="button" class="ar-gi" data-act="grp" data-rid="' + esc(g.id) + '"' + (str(g.id) === curId ? ' aria-current="true"' : '') + '>' +
+          (w ? '<b>' + esc(w) + '</b> ' : '') + esc(clip(g.snippet, 80)) + '</button></li>';
+      }).join('') + '</ul></section>' : '';
+    return '<div class="ar-sh"><div class="ar-st"><h3 id="ar-side-h" tabindex="-1">' + esc(head) + '</h3>' + aiTag + '</div>' +
       '<button type="button" class="ar-x" data-act="close">닫기</button></div>' +
       (x.confidential ? '<p class="ar-conf">열람이 제한된 기록입니다. 볼 수 있는 사람에게만 보입니다.</p>' : '') +
       '<dl class="ar-kv">' + rows.map(function (r) { return '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('') + urlRow + '</dl>' +
-      '<blockquote class="ar-quote">' + archive.highlight(esc(rec.text), terms) + '</blockquote>' +
+      '<blockquote class="ar-quote">' + archive.highlight(esc(rec.text), terms) + '</blockquote>' + grpHtml +
       '<section class="ar-nb" aria-label="' + esc(nbTitle) + '"><h4>' + esc(nbTitle) + '</h4>' +
       (before.length || after.length ? '<ul class="ar-nbl">' + before.concat(after).join('') + '</ul>' : '<p class="ar-none">앞뒤 기록이 없습니다.</p>') + '</section>' +
       (target ? '<div class="ar-act"><button type="button" class="ar-go" data-act="detail">기관 상세에서 보기</button></div>' : '');
@@ -722,6 +733,158 @@
       ai_estimate_inputs: add.ai_estimate_inputs === true, interpretation: null, notice: null, message: null, fallback_cd: null });
     return '<div class="ar-ai">' + archive.answerHtml(Object.assign({}, r, { answer: a, counts: null }), openRid || '', true) + '</div>';
   };
+
+  // ── 3단 답(2026-12-22 사용자: 1. 요약 내용 / 2. 상세 내용 / 3. 출처, 출처는 항상 마지막 문단) ──────────────
+  // 요약 규칙문 한 줄 — 서버 글이 아니라 citations(종류·날짜)·counts 로 화면이 짓는다. AI 요약이 아직 없을 때·AI 가 꺼졌을 때 쓴다.
+  archive.summaryRuleText = function (resp) {
+    const r = resp || {};
+    const cites = (Array.isArray(r.citations) ? r.citations : []).filter(function (c) { return c && typeof c === 'object'; });
+    const shown = r.counts && Number(r.counts.shown) > 0 ? Number(r.counts.shown) : cites.length;
+    const kinds = [];
+    const insts = [];
+    let from = '';
+    let to = '';
+    cites.forEach(function (c) {
+      const k = archive.kindLabel(c.kind);
+      if (kinds.indexOf(k) < 0) kinds.push(k);
+      const n = str(c.institution_name).trim();
+      if (n && insts.indexOf(n) < 0) insts.push(n);
+      const d = str(c.date).slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(d)) { if (!from || d < from) from = d; if (!to || d > to) to = d; }
+    });
+    const who = insts.length === 1 ? insts[0] + ' ' : '';   // 기관이 여럿이면 기관 이름은 생략
+    const what = kinds.length ? kinds.join('·') + ' ' : '기록 ';
+    const range = from ? '(' + (from === to ? from : from + ' ~ ' + to) + ')' : '';
+    return shown > 0 ? who + what + shown + '건을 찾았습니다' + range + '.' : '기록에서 찾은 내용입니다.';
+  };
+  // 3. 출처 — 한 문단. cite_id 기준 중복 제거(crChips), 칩은 단추(data-rid)라 눌러 오른쪽 패널을 연다. 출처가 없어도 제목과 한 줄은 둔다.
+  // 같은 회의록(MINU~/MINI~ id 의 minutes_id)에서 나온 인용은 칩 하나(사용자 12-22: '이사회 회의록_기관명_날짜'). 그 밖은 cite 마다 칩 하나.
+  archive.citeGroupKey = function (c) {
+    const m = /^MIN[UI]~(\d{1,9})~\d{1,9}$/.exec(str(c && c.id));
+    return c && c.kind === 'MINUTES' && m ? 'M' + m[1] : 'C' + str(c && c.cite_id);
+  };
+  archive.groupLabel = function (c) {
+    const n = str(c && c.institution_name).trim();
+    return archive.kindLabel('MINUTES') + (n ? '_' + n : '') + '_' + str(c && c.date);
+  };
+  function groupChipHtml(list, queryId, openRid) {
+    const c = list[0];
+    const on = openRid && list.some(function (x) { return str(x.id) === openRid; }) ? ' on' : '';
+    const label = archive.groupLabel(c);
+    return '<button type="button" class="ar-chip' + on + '" data-rid="' + esc(c.id) + '" data-grp="' + esc(archive.citeGroupKey(c)) + '" data-qid="' + esc(queryId) +
+      '" title="' + esc(label + ' — 이 답에서 인용한 기록 ' + list.length + '건, 눌러서 원문 보기') + '" aria-controls="ar-side" aria-expanded="' + (on ? 'true' : 'false') + '">' + esc(label) + '</button>';
+  }
+  archive.sourcesHtml = function (ids, byId, queryId, openRid, withInst) {
+    const seen = Object.create(null), by = Object.create(null), order = [];
+    (Array.isArray(ids) ? ids : []).forEach(function (id) {
+      const k = String(id), c = (byId || {})[k];
+      if (!c || seen[k]) return;
+      seen[k] = 1;
+      const g = archive.citeGroupKey(c);
+      if (!by[g]) { by[g] = []; order.push(g); }
+      by[g].push(c);
+    });
+    const chips = order.map(function (g) {
+      return g.charAt(0) === 'M' ? groupChipHtml(by[g], queryId, openRid || '') : chipHtml(by[g][0], queryId, openRid || '', !!withInst, false);
+    }).join('');
+    return '<h4 class="ar-s3h">3. 출처</h4>' +
+      (chips ? '<p class="ar-chips ar-s3src">' + chips + '</p>' : '<p class="ar-nf ar-s3src">연결된 출처가 없습니다.</p>');
+  };
+  // 2. 상세 내용(AI 주제별 정리) — details[{text,cite_ids,ai_estimate,topic,who}]. 주제는 첫 등장 순서, 주제 없음은 '그 밖의 내용'으로 맨 끝.
+  // 칩은 두지 않는다(출처는 3 에 모은다). 모든 값은 esc 를 거친다(text 는 sentenceHtml).
+  archive.detailHtml = function (det) {
+    const list = (Array.isArray(det) ? det : []).filter(function (d) { return d && typeof d === 'object'; });
+    const order = [], by = Object.create(null);
+    let rest = [];
+    list.forEach(function (d) {
+      const t = str(d.topic).trim();
+      if (!t) { rest.push(d); return; }
+      if (!by[t]) { by[t] = []; order.push(t); }
+      by[t].push(d);
+    });
+    const item = function (d) {
+      const who = str(d.who).trim();
+      return '<li>' + (who ? '<b class="ar-who">' + esc(who) + '</b> ' : '') + sentenceHtml(d) + '</li>';
+    };
+    let out = order.map(function (t) { return '<h5 class="ar-dth">' + esc(t) + '</h5><ul class="ar-dtl">' + by[t].map(item).join('') + '</ul>'; }).join('');
+    if (rest.length) out += '<h5 class="ar-dth">그 밖의 내용</h5><ul class="ar-dtl">' + rest.map(item).join('') + '</ul>';
+    return out;
+  };
+  // 한 턴의 답 — 일반 답(EXTRACT·LLM, 문장 1개 이상)은 3단, 변경 이유 답은 기존 절 + 끝에 3. 출처,
+  // 되물음·이력 없음·문장 0개(못 찾음)는 기존 출력 그대로. ctx = { openRid, noPick, aiAdd, aiSum, aiPendingMs(대기 중이면 경과 ms, 아니면 null) }.
+  archive.answerHtml3 = function (resp, ctx) {
+    const r = resp || {};
+    const a = r.answer || {};
+    const c = ctx || {};
+    const openRid = c.openRid || '';
+    const pend = typeof c.aiPendingMs === 'number' ? c.aiPendingMs : null;
+    const legacy = function () {
+      return (c.aiAdd ? archive.aiAddHtml(r, c.aiAdd, openRid) : '') +
+        archive.aiTurnAnswerHtml({ resp: r, aiSum: c.aiSum || null, aiPending: pend !== null, aiAt: pend !== null ? Date.now() - pend : 0 }, openRid, !!c.noPick);
+    };
+    const byId = Object.create(null);
+    (Array.isArray(r.citations) ? r.citations : []).forEach(function (x) { if (x && x.cite_id != null) byId[String(x.cite_id)] = x; });
+    const withInst = archive.chipsWithInst(r);
+    if (a.mode === 'CLARIFY' || a.mode === 'NO_HISTORY') return legacy();
+    if (isChangeReason(a)) {
+      const ids = crCiteIds(a).concat(c.aiSum && Array.isArray(c.aiSum.cite_ids) ? c.aiSum.cite_ids : []);
+      return '<div class="ar-s3 ar-s3cr">' + legacy() + archive.sourcesHtml(ids, byId, r.query_id, openRid, withInst) + '</div>';
+    }
+    const sents = Array.isArray(a.sentences) ? a.sentences : [];
+    if (!sents.length) return legacy();
+
+    const addSents = c.aiAdd && Array.isArray(c.aiAdd.sentences) && c.aiAdd.sentences.length ? c.aiAdd.sentences : null;
+    const syncLlm = a.mode === 'LLM' && !addSents;
+    const aiSents = addSents || (syncLlm ? sents : null);
+    const idsOf = function (list, into) {
+      list.forEach(function (s) { (Array.isArray(s && s.cite_ids) ? s.cite_ids : []).forEach(function (id) { into.push(id); }); });
+      return into;
+    };
+    // 1. 요약
+    let sum;
+    if (aiSents) {
+      const tagResp = Object.assign({}, r, { answer: Object.assign({}, a, { mode: 'LLM', format: null, sections: null, sentences: aiSents, interpretation: null,
+        model: addSents ? str(c.aiAdd.model) : a.model, ai_estimate_inputs: addSents ? c.aiAdd.ai_estimate_inputs === true : a.ai_estimate_inputs }) });
+      sum = modeTagHtml(tagResp) + aiSents.map(function (s) { return '<p class="ar-sent">' + sentenceHtml(s) + '</p>'; }).join('');
+    } else {
+      sum = '<p class="ar-s3b">' + esc(archive.summaryRuleText(r)) + '</p>';
+    }
+    const cnt = archive.countsText(r);
+    sum += (cnt ? '<p class="ar-cnt">' + esc(cnt) + '</p>' : '') + (!aiSents && pend !== null ? archive.aiPendingHtml(pend) : '') +
+      noticeHtml(r).replace('class="ar-nt"', 'class="ar-nt ar-nts"');   // 알림은 요약 맨 아래 작은 줄
+    // 2. 상세 — 해석 줄은 상세 머리. 문장 끝 칩은 두지 않는다(출처는 3 에 모은다).
+    let head;
+    if (a.mode === 'LLM') {
+      const rd = interpOf(r);
+      head = rd ? '<p class="ar-mh"><span class="ar-rd">' + esc(rd) + '</span></p>' : '';
+    } else {
+      head = modeTagHtml(r);
+    }
+    let body;
+    if (syncLlm) {   // 문장이 AI 요약이라 요약에 들어갔다 — 상세는 근거 기록의 발췌
+      body = Object.keys(byId).map(function (k) { return byId[k]; }).filter(function (x) { return str(x.snippet).trim(); }).map(function (x) {
+        return '<p class="ar-sent"><b>' + esc(archive.kindLabel(x.kind) + ' · ' + str(x.date)) + '</b> ' + esc(x.snippet) + '</p>';
+      }).join('');
+    } else {
+      body = sents.map(function (s) { return '<p class="ar-sent">' + sentenceHtml(s) + '</p>'; }).join('');
+    }
+    const ids = idsOf(sents, []);
+    if (addSents) idsOf(addSents, ids);
+    // AI 주제별 정리(details)가 오면 상세는 주제별 소제목+발언자로, 기존 발췌는 접어 둔다. 상세를 기다리는 중이면 대기 줄.
+    const det = addSents && Array.isArray(c.aiAdd.details) && c.aiAdd.details.length ? c.aiAdd.details : null;
+    if (det) {
+      idsOf(det, ids);
+      const dTag = '<p class="ar-mh"><span class="tg tg-mode" aria-label="AI가 기록을 주제별로 정리한 글, 출처를 눌러 원문을 확인하세요"' +
+        (str(c.aiAdd.model) ? ' title="' + esc(str(c.aiAdd.model)) + '"' : '') + '>AI 정리</span></p>';
+      const rd2 = interpOf(r);
+      head = dTag + (rd2 ? '<p class="ar-mh"><span class="ar-rd">' + esc(rd2) + '</span></p>' : '');
+      body = archive.detailHtml(det) + '<details class="ar-raw"><summary>기록 발췌 보기</summary>' + body + '</details>';
+    } else if (typeof c.detailWaitMs === 'number') {
+      body = archive.aiPendingHtml(c.detailWaitMs) + body;
+    }
+    return '<div class="ar-s3"><h4 class="ar-s3h">1. 요약 내용</h4>' + sum + '<h4 class="ar-s3h">2. 상세 내용</h4>' + head + body +
+      archive.sourcesHtml(ids, byId, r.query_id, openRid, withInst) + '</div>';
+  };
   let aiSeq = 0, aiPollTimer = 0, aiTickTimer = 0;
   // 폴링·대기 줄을 모두 거둔다(새 질문·새 대화·질문 기록 열기·화면 이동·계정 전환·끝났을 때). 늦게 온 응답은 aiSeq 로 버려진다.
   function stopAi() {
@@ -769,10 +932,17 @@
           return;
         }
         if (d && d.status === 'DONE' && d.ai && Array.isArray(d.ai.sentences) && d.ai.sentences.length) {
-          stopAi();
-          turn.aiAdd = { sentences: d.ai.sentences, model: d.ai.model, ai_estimate_inputs: d.ai.ai_estimate_inputs };
+          const first = !turn.aiAdd;
+          turn.aiAdd = { sentences: d.ai.sentences, model: d.ai.model, ai_estimate_inputs: d.ai.ai_estimate_inputs,
+            details: Array.isArray(d.ai.details) && d.ai.details.length ? d.ai.details : null };
           st.aiOn = true;
-          paintLog(); live(archive.AI_DONE_LIVE);
+          if (d.detail_status === 'PENDING') {   // 요약 먼저 보이고 상세는 계속 기다린다(stopAi 를 부르지 않아 aiSeq·폴링·대기 줄·입력 잠금 유지)
+            turn.detailWait = true; paintLog(); if (first) live(archive.AI_DONE_LIVE); again(); return;
+          }
+          stopAi();   // DONE·FAILED·상태 없음: 폴링 종료·대기 줄 제거(FAILED 여도 요약은 위에서 이미 담겨 유지)
+          turn.detailWait = false;
+          paintLog();
+          if (first) live(archive.AI_DONE_LIVE); else if (turn.aiAdd.details) live('AI 주제별 정리가 도착했습니다');
           return;
         }
         if (d && d.status === 'FAILED') {
@@ -791,7 +961,7 @@
   function whoNow() { try { return String((root.store.loadSession() || {}).emp || ''); } catch (e) { return ''; } }
   function serverOk() { try { return !!(root.store && root.store.isServerMode()) && !!whoNow(); } catch (e) { return false; } }
   function freshState(who) {
-    return { who: who, turns: [], sending: false, qid: '', side: null, opener: null, rid: '', hist: [], histState: 'idle', presets: [], presetId: '', aiCode: '', aiOn: null,
+    return { who: who, turns: [], sending: false, qid: '', side: null, opener: null, rid: '', hist: [], histState: 'idle', presets: [], presetId: '', aiCode: '', aiOn: null, grp: '', sideQid: '',
       off: false, offHist: false, offPre: false };   // off: 질문 기록·예시 질문 중 한쪽이라도 404(기능 꺼짐)면 true — 화면 전체를 '쓸 수 없음' 한 상태로
   }
   // 상단 #ch-msg 는 화면 단위 오류(서버 미연결·화면 권한)에만 쓴다. 오류가 뜨면 AI 상태 띠는 숨긴다(띠는 한 번에 하나, 오류가 먼저).
@@ -869,7 +1039,9 @@
     const lastIdx = S.turns.length - 1;
     log.innerHTML = S.turns.map(function (t, i) {
       return '<div class="ar-q">' + esc(t.q) + '</div>' + (t.resp ? archive.followNoteHtml(t.resp) + archive.intentHtml(t.resp.intent, archive.inheritedDims(t.resp), !!(t.resp.answer && t.resp.answer.mode === 'CLARIFY')) : '') +
-        (t.resp ? '<div class="ar-a">' + (t.aiAdd ? archive.aiAddHtml(t.resp, t.aiAdd, S.rid) : '') + archive.aiTurnAnswerHtml(t, S.rid, i !== lastIdx || !!t.reopened) + '</div>' : '<div class="ar-a ar-wait" aria-busy="true">' + esc(archive.waitText(Date.now() - (t.at || Date.now()), S.aiOn)) + '</div>');
+        (t.resp ? '<div class="ar-a">' + archive.answerHtml3(t.resp, { openRid: S.rid, noPick: i !== lastIdx || !!t.reopened, aiAdd: t.aiAdd, aiSum: t.aiSum,
+          aiPendingMs: t.aiPending ? Date.now() - (t.aiAt || Date.now()) : null,
+          detailWaitMs: t.aiPending && t.detailWait ? Date.now() - (t.aiAt || Date.now()) : null }) + '</div>' : '<div class="ar-a ar-wait" aria-busy="true">' + esc(archive.waitText(Date.now() - (t.at || Date.now()), S.aiOn)) + '</div>');
     }).join('');
     log.scrollTop = log.scrollHeight;
     // 새 답이 길어도 머리가 보이게 마지막 답 칸을 화면 안으로(움직임 줄이기 설정이면 즉시).
@@ -888,13 +1060,14 @@
     app.classList.toggle('has-side', !!sd);
     side.hidden = !sd;
     if (!sd) { side.innerHTML = ''; return; }
-    side.innerHTML = sd.state === 'ok' ? archive.panelHtml(sd.d, sd.terms) : archive.panelStateHtml(sd.state, sd.text);
+    side.innerHTML = sd.state === 'ok' ? archive.panelHtml(sd.d, sd.terms, sd.group) : archive.panelStateHtml(sd.state, sd.text);
   }
   function markChips() {
     const log = el('ar-log');
     if (!log || !S) return;
     Array.prototype.forEach.call(log.querySelectorAll('.ar-chip'), function (c) {
-      const on = !!S.side && c.getAttribute('data-rid') === S.rid;
+      const g = c.getAttribute('data-grp');
+      const on = !!S.side && (g ? g === S.grp : c.getAttribute('data-rid') === S.rid);
       c.classList.toggle('on', on);
       c.setAttribute('aria-expanded', on ? 'true' : 'false');
     });
@@ -945,23 +1118,26 @@
     if (!S) return;
     const opener = S.opener;
     recSeq += 1;
-    S.side = null; S.rid = ''; S.opener = null;
+    S.side = null; S.rid = ''; S.grp = ''; S.sideQid = ''; S.opener = null;
     paintSide(); markChips();
     if (opener && opener.isConnected && opener.focus) opener.focus();
   }
 
-  function openRecord(rid, qid, opener) {
+  function openRecord(rid, qid, opener, grp) {
     if (!S || !rid) return;
     const st = S, my = ++recSeq;
     const turn = S.turns.filter(function (t) { return t.resp && str(t.resp.query_id) === qid; })[0];
     const terms = turn ? archive.terms(turn.q) : [];
-    S.rid = rid; S.opener = opener || null;
+    // 같은 회의록 묶음 칩에서 열었으면 그 답이 인용한 같은 회의록 기록 목록(응답 citations 에 이미 있는 값만)
+    const group = grp && grp.charAt(0) === 'M' && turn && turn.resp && Array.isArray(turn.resp.citations)
+      ? turn.resp.citations.filter(function (c) { return c && archive.citeGroupKey(c) === grp; }) : [];
+    S.rid = rid; S.grp = grp || ''; S.sideQid = qid || ''; S.opener = opener || null;
     S.side = { state: 'loading', text: '' };
     paintSide(); markChips();
     msg('', false); clearAiBand();
     api('GET', '/archive/records/' + encodeURIComponent(rid) + (qid ? '?query_id=' + encodeURIComponent(qid) : ''), archive.BTN.cite).then(function (r) {
       if (S !== st || my !== recSeq) return;
-      if (r.ok && r.data && r.data.record) st.side = { state: 'ok', d: r.data, terms: terms };
+      if (r.ok && r.data && r.data.record) st.side = { state: 'ok', d: r.data, terms: terms, group: group };
       else st.side = { state: 'err', text: archive.errorText(r.status, archive.errCode(r.data)) };
       paintSide();
       const h = el('ar-side-h');
@@ -1084,8 +1260,9 @@
       if (!t) return;
       const chip = t.closest('.ar-chip');
       if (chip) {
-        if (S && S.side && S.rid === chip.getAttribute('data-rid')) closeSide();   // 같은 칩을 다시 누르면 닫는다
-        else openRecord(chip.getAttribute('data-rid'), chip.getAttribute('data-qid') || '', chip);
+        const g = chip.getAttribute('data-grp') || '';
+        if (S && S.side && (g ? S.grp === g : S.rid === chip.getAttribute('data-rid'))) closeSide();   // 같은 칩을 다시 누르면 닫는다
+        else openRecord(chip.getAttribute('data-rid'), chip.getAttribute('data-qid') || '', chip, g);
         return;
       }
       const hi = t.closest('.ar-hi');
@@ -1109,6 +1286,7 @@
       else if (a === 'close') closeSide();
       else if (a === 'reload-hist') loadHist();
       else if (a === 'detail') openDetail();
+      else if (a === 'grp' && S && S.side) openRecord(act.getAttribute('data-rid'), S.sideQid || '', S.opener, S.grp);
     });
     app.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && S && S.side && e.target && e.target.closest && e.target.closest('#ar-side')) { closeSide(); return; }

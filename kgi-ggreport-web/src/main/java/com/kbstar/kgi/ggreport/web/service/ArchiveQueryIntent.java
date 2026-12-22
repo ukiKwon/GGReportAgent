@@ -48,6 +48,8 @@ public class ArchiveQueryIntent {
     private static final String[][] REL = {{"재작년", "-2"}, {"지지난해", "-2"}, {"작년", "-1"}, {"지난해", "-1"},
             {"전년도", "-1"}, {"전년", "-1"}, {"올해", "0"}, {"금년", "0"}, {"이번해", "0"}, {"당해", "0"}};
     private static final Pattern YEAR = Pattern.compile("(20\\d{2})년도?(상반기|하반기)?");
+    /** 'N월 M일'(공백 없앤 글) — 앞이 숫자면 금액·연도 꼴이라 제외한다. */
+    private static final Pattern MONTH_DAY = Pattern.compile("(?<!\\d)(1[0-2]|0?[1-9])월(3[01]|[12]\\d|0?[1-9])일");
     /** 순위 낱말에서 빼는 말(기간·지시어). */
     private static final Set<String> SOFT_STOP = new HashSet<String>(Arrays.asList("지난번", "최근", "결과", "현황", "어디", "정리", "우리", "금고", "은행", "이유", "내용", "관련", "알려줘", "무엇",
             "그럼", "그러면", "기관", "그기관", "거기", "해당", "그건", "그거", "그것", "이어서", "어때",
@@ -296,6 +298,25 @@ public class ArchiveQueryIntent {
             hi = max(hi, b);
             labels.add(m.group());
         }
+        Matcher md = MONTH_DAY.matcher(work);
+        if (md.find()) {
+            int yy = y;   // 질문에 연도가 하나뿐이면 그 연도, 없으면 올해
+            if (lo != null && lo.substring(0, 4).equals(hi.substring(0, 4))) {
+                yy = Integer.parseInt(lo.substring(0, 4));
+            }
+            try {
+                LocalDate d = LocalDate.of(yy, Integer.parseInt(md.group(1)), Integer.parseInt(md.group(2)));
+                if (lo == null && d.isAfter(today)) {
+                    d = d.minusYears(1);   // 연도 말이 없는 미래 날짜는 작년으로
+                }
+                lo = d.toString();
+                hi = lo;
+                labels.clear();
+                labels.add(md.group(1) + "월 " + md.group(2) + "일(" + lo + ")");
+            } catch (java.time.DateTimeException e) {
+                // 2월 30일 같은 값은 날짜로 읽지 않는다
+            }
+        }
         if (lo == null) {
             return;
         }
@@ -346,6 +367,11 @@ public class ArchiveQueryIntent {
         return t.matches("20\\d{2}(년도?)?(상반기|하반기)?(은|는|이|가|의|에|도|부터|까지|에는)?");
     }
 
+    /** 'N월'·'M일' 낱말(조사만 붙은 꼴 포함) — 날짜 말이라 순위 낱말이 아니다. '월'·'일'만 있는 낱말은 해당 없음. */
+    private static boolean isDateToken(String t) {
+        return t.matches("(1[0-2]|0?[1-9])월(은|는|에|의|에는|부터|까지)?|(3[01]|[12]\\d|0?[1-9])일(은|는|에|의|에는|부터|까지)?");
+    }
+
     /** 종류 낱말과 같은 토큰(또는 조사만 붙은 꼴)인가 — '신한은행'처럼 낱말을 포함할 뿐인 토큰은 아니다. */
     private static boolean isKindToken(String t, String w) {
         return t.equals(w) || (t.startsWith(w) && t.length() - w.length() <= 2 && isJosa(t.substring(w.length())));
@@ -360,7 +386,7 @@ public class ArchiveQueryIntent {
         List<String> out = new ArrayList<String>();
         outer:
         for (String t : toks) {
-            if (SOFT_STOP.contains(t) || isYearToken(t) || ArchiveText.isPredicate(t)) {   // 서술어('바뀌었나'·'정해졌나')는 순위·표시 낱말이 아니다
+            if (SOFT_STOP.contains(t) || isYearToken(t) || isDateToken(t) || ArchiveText.isPredicate(t)) {   // 서술어('바뀌었나'·'정해졌나')는 순위·표시 낱말이 아니다
                 continue;
             }
             for (String n : it.instNorms) {
