@@ -27,6 +27,7 @@ test('화면·버튼 식별자: 서버 ArchiveUiIds 허용 목록과 1:1(시험�
   const btns = (java.match(/BUTTONS[\s\S]*?\)\)\);/)[0].match(/"([a-z_]+)"/g) || []).map(function (s) { return s.replace(/"/g, ''); });
   assert.deepStrictEqual(Object.keys(archive.BTN).map(function (k) { return archive.BTN[k]; }).sort(), btns.sort());
   assert.strictEqual(archive.SCREEN, 'archive');
+  assert.strictEqual(archive.BTN.histHide, 'history_hide');
   assert.ok(Object.isFrozen(archive.BTN));
 });
 
@@ -414,11 +415,28 @@ test('historyRows·histHtml: 질문은 이스케이프·길면 자르고, 열린
   assert.ok(h.indexOf('<b>') < 0 && h.indexOf('&lt;b&gt;') > 0);
   assert.ok(/class="ar-hi on"[^>]*aria-current="true"/.test(h));
   assert.ok(h.indexOf('data-act="new"') > 0 && h.indexOf('새 대화') > 0);
-  assert.ok(archive.histHtml([], '', 'ok').indexOf('아직 질문이 없습니다') > 0);
+  assert.ok(archive.histHtml([], '', 'ok').indexOf('아직 질문이 없습니다') < 0);
   assert.ok(archive.histHtml([], '', 'error').indexOf('불러오지 못했습니다') > 0);
   assert.ok(archive.histHtml([], '', 'error').indexOf('data-act="reload-hist"') > 0 && archive.histHtml([], '', 'error').indexOf('다시 불러오기') > 0);
   assert.ok(archive.histHtml([], '', 'ok').indexOf('reload-hist') < 0);
   assert.deepStrictEqual(archive.historyRows(null), []);
+  assert.ok(h.indexOf('class="ar-hd"') < 0 && h.indexOf('<h4 class="ar-hdt">2026-11-03 (화)</h4>') >= 0);
+});
+
+test('histHtml: 날짜 머리줄로 묶기 — 최신 날짜 위, 같은 날 순서 유지, 날짜 없음은 맨 아래, 머리줄은 단추 아님', function () {
+  const rows = [
+    { id: 'a', question: 'A', full: 'A', date: '2026-12-20' },
+    { id: 'b', question: 'B', full: 'B', date: '' },
+    { id: 'c', question: 'C', full: 'C', date: '2026-12-22' },
+    { id: 'd', question: 'D', full: 'D', date: '2026-12-20' }
+  ];
+  const h = archive.histHtml(rows, '', 'ok');
+  const heads = h.match(/<h4 class="ar-hdt">[^<]*<\/h4>/g);
+  assert.deepStrictEqual(heads, ['<h4 class="ar-hdt">2026-12-22 (화)</h4>', '<h4 class="ar-hdt">2026-12-20 (일)</h4>', '<h4 class="ar-hdt">날짜 없음</h4>']);
+  assert.strictEqual((h.match(/<ul class="ar-hl">/g) || []).length, 3);
+  assert.ok(h.indexOf('data-qid="a"') < h.indexOf('data-qid="d"'));
+  assert.ok(h.indexOf('data-qid="c"') < h.indexOf('data-qid="a"') && h.indexOf('data-qid="d"') < h.indexOf('data-qid="b"'));
+  assert.ok(h.indexOf('<button type="button" class="ar-hdt') < 0);
 });
 
 test('presetsHtml: 예시 질문 단추(이스케이프), 없으면 빈 글', function () {
@@ -427,6 +445,30 @@ test('presetsHtml: 예시 질문 단추(이스케이프), 없으면 빈 글', fu
   assert.ok(h.indexOf('<script') < 0 && h.indexOf('data-pid="Q1"') > 0);
   assert.strictEqual(archive.presetsHtml([]), '');
   assert.strictEqual(archive.presetsHtml(null), '');
+});
+
+test('weekdayKo: 날짜 문자열을 직접 풀어 요일 한 글자, 잘못된 값은 빈 글', function () {
+  assert.strictEqual(archive.weekdayKo('2026-12-22'), '화');
+  assert.strictEqual(archive.weekdayKo('2026-12-20'), '일');
+  assert.strictEqual(archive.weekdayKo('2026-12-26'), '토');
+  ['', '2026-13-01', '2026-02-30', '2026/12/22', '12-22', null, undefined, 20261222].forEach(function (v) { assert.strictEqual(archive.weekdayKo(v), ''); });
+});
+
+test('대표 질문 폴백: 서버 질문이 비면 내장 5개(번호 없음), 서버 질문이 있으면 그것만', function () {
+  assert.strictEqual(archive.FALLBACK_PRESETS.length, 5);
+  const h = archive.presetsHtml(archive.FALLBACK_PRESETS);
+  assert.strictEqual((h.match(/class="ar-pre"/g) || []).length, 5);
+  assert.ok(h.indexOf('대표 질문') > 0 && h.indexOf('data-pid=""') > 0 && h.indexOf('국민연금공단 12월 9일 이사회 회의록') > 0);
+});
+
+test('대표 질문 화면: 서버 presets 실패·빈 목록이어도 내장 대표 질문이 빈 대화 위에 보이고, 꺼짐이면 숨김', async function () {
+  for (const bad of [{ status: 500, data: null }, { status: 200, data: { items: [] } }]) {
+    const s = loadScreen({ [Q]: HIST_OK, [P]: bad });
+    s.ar.mount(); await flush();
+    assert.strictEqual(s.els['ar-presets'].hidden, false);
+    assert.ok(s.els['ar-presets'].innerHTML.indexOf('작년 국민연금공단 금고 은행') >= 0);
+    assert.strictEqual(s.els['ar-log'].innerHTML, '');
+  }
 });
 
 // ── 오른쪽 패널 ───────────────────────────────────────────────────────
@@ -592,7 +634,7 @@ test('AI 상태 띠(#ar-aiband): #ch-msg 다음·#ar-app 앞, role=status·닫�
 });
 
 test('빈 화면·입력칸 문구: 안내 문장 없이 상태 한 줄, 예시는 placeholder 에만 — \'시연\'·\'(가상)\' 표시 없음', function () {
-  assert.ok(SRC.indexOf("'<p class=\"ar-empty\">아직 질문이 없습니다.</p>'") > 0);
+  assert.ok(SRC.indexOf('아직 질문이 없습니다') < 0 || SRC.replace(/\/\/.*$/gm, '').indexOf('아직 질문이 없습니다') < 0);
   assert.ok(SRC.indexOf('기관의 지난 이력을 물어보세요') < 0 && HTML.indexOf('placeholder="기관의 지난 이력을 물어보세요') < 0);
   assert.ok(HTML.indexOf('placeholder="예: 작년 국민연금공단 금고 은행 (Enter 전송, Shift+Enter 줄바꿈)"') > 0);
   assert.strictEqual(archive.PLACEHOLDER, '예: 작년 국민연금공단 금고 은행 (Enter 전송, Shift+Enter 줄바꿈)');   // HTML 과 한 글자도 다르지 않다
@@ -678,7 +720,7 @@ test('AI 켜짐 배선: 상태 aiOn 을 답에서 갱신하고(모르는 답은 
 });
 
 test('후보 기관 단추로 물으면 paintLog 뒤 입력칸으로 focus', function () {
-  assert.ok(/paintLog\(\); syncSend\(\);\s*if \(pick && input && input\.focus\) input\.focus\(\);[^\n]*\s*clearWait\(\);/.test(SRC));
+  assert.ok(/paintLog\(\); (paintHist\(\); )?syncSend\(\);\s*if \(pick && input && input\.focus\) input\.focus\(\);[^\n]*\s*clearWait\(\);/.test(SRC));
 });
 
 test('대기 배선: 1초 setInterval 이 .ar-wait 글자만 바꾸고, clearWait 는 clearInterval, aria-live 는 대기 줄에 없다', function () {
@@ -776,7 +818,8 @@ function loadScreen(routes) {
     if (rt.reject) return Promise.reject(new Error('net'));
     return Promise.resolve({ ok: rt.status >= 200 && rt.status < 300, status: rt.status, json: function () { return Promise.resolve(rt.data); } });
   };
-  const root = { store: { loadSession: function () { return { emp: env.emp }; }, isServerMode: function () { return true; } } };
+  const root = { store: { loadSession: function () { return { emp: env.emp }; }, isServerMode: function () { return true; } },
+    dlg: { confirm: function (o) { env.confirmed = (env.confirmed || 0) + 1; env.confirmOpts = o; return Promise.resolve(env.confirm !== false); } } };   // 공통 확인 창 가짜(true/false 로 풀리는 Promise)
   const ctx = vm.createContext({ self: root, document: { getElementById: function (id) { return els[id] || null; } }, fetch: fakeFetch, setInterval: setInterval, clearInterval: clearInterval, setTimeout: setTimeout, clearTimeout: clearTimeout });
   vm.runInContext(SRC, ctx);
   return { ar: root.archive, els: els, calls: calls, env: env, handlers: handlers, appHandlers: appHandlers };
@@ -819,7 +862,7 @@ test('오류 구분: 500·네트워크 오류는 쓸 수 없음이 아니라 \'�
     s.ar.mount(); await flush();
     assert.ok(s.els['ar-hist'].innerHTML.indexOf('질문 기록을 불러오지 못했습니다.') >= 0 && s.els['ar-hist'].innerHTML.indexOf('data-act="reload-hist"') >= 0);
     assert.ok(s.els['ar-log'].innerHTML.indexOf(archive.UNAVAILABLE_TEXT) < 0);
-    assert.ok(s.els['ar-log'].innerHTML.indexOf('아직 질문이 없습니다.') >= 0);
+    assert.ok(s.els['ar-log'].innerHTML.indexOf('아직 질문이 없습니다.') < 0);
     assert.strictEqual(s.els['ar-input'].disabled, false);
     assert.ok(s.els['ar-hist'].innerHTML.indexOf('data-act="new" disabled') < 0);
   }
@@ -830,7 +873,8 @@ test('정상(200): 질문 기록·예시 질문이 보이고 입력칸이 켜져
   s.ar.mount(); await flush();
   assert.ok(s.els['ar-hist'].innerHTML.indexOf('지난 질문') >= 0 && s.els['ar-hist'].innerHTML.indexOf('reload-hist') < 0);
   assert.ok(s.els['ar-presets'].innerHTML.indexOf('작년 선정 결과') >= 0 && s.els['ar-presets'].hidden === false);
-  assert.ok(s.els['ar-log'].innerHTML.indexOf('아직 질문이 없습니다.') >= 0);
+  assert.ok(s.els['ar-presets'].innerHTML.indexOf('대표 질문') >= 0);
+  assert.ok(s.els['ar-log'].innerHTML.indexOf('아직 질문이 없습니다.') < 0);
   assert.strictEqual(s.els['ar-input'].disabled, false);
 });
 
@@ -886,7 +930,7 @@ test('쓸 수 없음 → 복귀: 탭을 옮겼다 돌아와(재마운트) 둘 �
   s.env.routes = { [Q]: HIST_OK, [P]: PRE_OK };
   s.ar.mount(); await flush();
   assert.strictEqual(s.els['ar-input'].disabled, false);
-  assert.ok(s.els['ar-log'].innerHTML.indexOf(archive.UNAVAILABLE_TEXT) < 0 && s.els['ar-log'].innerHTML.indexOf('아직 질문이 없습니다.') >= 0);
+  assert.ok(s.els['ar-log'].innerHTML.indexOf(archive.UNAVAILABLE_TEXT) < 0 && s.els['ar-log'].innerHTML.indexOf('아직 질문이 없습니다.') < 0);
   assert.ok(s.els['ar-hist'].innerHTML.indexOf('data-act="new" disabled') < 0);
   assert.ok(s.els['ar-presets'].innerHTML.indexOf('작년 선정 결과') >= 0);
 });
@@ -906,6 +950,76 @@ test('사번 바뀜(L-4): 다른 탭에서 사번이 바뀐 뒤 질문하면 앞
   assert.strictEqual(posts().length, 2);
   assert.strictEqual(posts()[1].body.question, '둘째 질문');
   assert.ok(!('follow_of' in posts()[1].body), '사번이 바뀐 뒤엔 follow_of 를 보내지 않는다');
+});
+
+// ── 12-22 내 질문 기록 ✕ 삭제(hide) ──
+test('histHtml: 질문 단추의 형제로 ✕ 삭제 단추(data-hide·aria-label·title), 단추 안에 단추 없음, id 는 이스케이프, 전송 중엔 disabled', function () {
+  const rows = [{ id: 'a"<b', question: '질문', full: '질문', date: '2026-12-01' }];
+  const h = archive.histHtml(rows, '', 'ok');
+  assert.match(h, /<\/button><button type="button" class="ar-hx" data-hide="a&quot;&lt;b" aria-label="이 질문을 내 기록에서 지우기" title="지우기">✕<\/button><\/li>/);
+  assert.ok(!/<button[^>]*class="ar-hi[^>]*>(?:(?!<\/button>)[\s\S])*<button/.test(h), '단추 안에 단추 금지');
+  assert.ok(h.indexOf('class="ar-hx"') > 0 && !/class="ar-hx"[^>]*disabled/.test(h));
+  assert.match(archive.histHtml(rows, '', 'ok', true), /class="ar-hx"[^>]*disabled>✕/);
+});
+function clickHide(s, qid) {
+  const hx = { getAttribute: function () { return qid; } };
+  let stopped = false;
+  s.appHandlers.click({ stopPropagation: function () { stopped = true; }, target: { closest: function (sel) { return sel === '.ar-hx' ? hx : null; } } });
+  return function () { return stopped; };
+}
+const HIST2 = { status: 200, data: { items: [{ query_id: 'Q1', question: '지난 질문', created_at: '2026-12-01' }, { query_id: 'Q2', question: '다른 질문', created_at: '2026-12-01' }] } };
+const HIDE1 = 'POST /archive/queries/Q1/hide';
+const hides = function (s) { return s.calls.filter(function (c) { return c.method === 'POST' && /\/hide$/.test(c.url); }); };
+
+test('✕ 삭제: confirm 뒤 hide 를 부르고 목록에서 그 줄만 뺀다(질문 열기로 번지지 않음)', async function () {
+  const s = loadScreen({ [Q]: HIST2, [P]: PRE_OK, [HIDE1]: { status: 200, data: { query_id: 'Q1', hidden: true } } });
+  s.ar.mount(); await flush();
+  assert.ok(s.els['ar-hist'].innerHTML.indexOf('지난 질문') >= 0);
+  const stopped = clickHide(s, 'Q1'); await flush();
+  assert.strictEqual(stopped(), true);
+  assert.strictEqual(s.env.confirmed, 1);
+  assert.strictEqual(hides(s).length, 1);
+  assert.ok(s.els['ar-hist'].innerHTML.indexOf('지난 질문') < 0 && s.els['ar-hist'].innerHTML.indexOf('다른 질문') >= 0);
+  assert.ok(!s.calls.some(function (c) { return c.method === 'GET' && /\/archive\/queries\/Q1$/.test(c.url); }), '질문 열기 호출 없음');
+});
+
+test('✕ 삭제: confirm 을 취소하면 호출하지 않고 목록 그대로', async function () {
+  const s = loadScreen({ [Q]: HIST2, [P]: PRE_OK, [HIDE1]: { status: 200, data: {} } });
+  s.ar.mount(); await flush();
+  s.env.confirm = false;
+  clickHide(s, 'Q1'); await flush();
+  assert.strictEqual(hides(s).length, 0);
+  assert.ok(s.els['ar-hist'].innerHTML.indexOf('지난 질문') >= 0);
+});
+
+test('✕ 삭제: 404(이미 없음)도 목록에서 뺀다', async function () {
+  const s = loadScreen({ [Q]: HIST2, [P]: PRE_OK, [HIDE1]: { status: 404, data: null } });
+  s.ar.mount(); await flush();
+  clickHide(s, 'Q1'); await flush();
+  assert.ok(s.els['ar-hist'].innerHTML.indexOf('지난 질문') < 0);
+});
+
+test('✕ 삭제: 500 이면 목록을 유지하고 오류 문구를 입력칸 위 줄에 띄운다', async function () {
+  const s = loadScreen({ [Q]: HIST2, [P]: PRE_OK, [HIDE1]: { status: 500, data: null } });
+  s.ar.mount(); await flush();
+  clickHide(s, 'Q1'); await flush();
+  assert.ok(s.els['ar-hist'].innerHTML.indexOf('지난 질문') >= 0);
+  assert.strictEqual(s.els['ar-formmsg'].textContent, archive.hideErrorText(500));
+  assert.ok(s.els['ar-formmsg'].textContent.indexOf('지우지 못했습니다') >= 0);
+  assert.strictEqual(s.els['ar-formmsg'].hidden, false);
+});
+
+test('✕ 삭제: 지금 열린 대화를 지우면 [새 대화]처럼 초기화 — 대화 비움, 대표 질문 다시 보임', async function () {
+  const OPEN = { status: 200, data: { query_id: 'Q1', question: '지난 질문', answer: { mode: 'EXTRACT', text: '답', sentences: [] }, citations: [] } };
+  const s = loadScreen({ [Q]: HIST2, [P]: PRE_OK, 'GET /archive/queries/Q1': OPEN, [HIDE1]: { status: 200, data: { query_id: 'Q1', hidden: true } } });
+  s.ar.mount(); await flush();
+  const hi = { getAttribute: function () { return 'Q1'; } };
+  s.appHandlers.click({ target: { closest: function (sel) { return sel === '.ar-hi' ? hi : null; } } }); await flush();
+  assert.strictEqual(s.els['ar-presets'].hidden, true, '대화가 열려 있으면 대표 질문은 숨김');
+  clickHide(s, 'Q1'); await flush(); await flush();
+  assert.ok(s.els['ar-hist'].innerHTML.indexOf('지난 질문') < 0);
+  assert.strictEqual(s.els['ar-presets'].hidden, false);
+  assert.ok(s.els['ar-hist'].innerHTML.indexOf('aria-current') < 0);
 });
 
 test('histHtml: off 상태는 [새 대화]만 막고 목록·다시 불러오기를 그리지 않는다', function () {
@@ -1092,7 +1206,7 @@ test('사번이 바뀌면 대화를 비운다: 새 사번의 첫 질문에는 fo
   assert.ok(s.els['ar-log'].innerHTML.indexOf('작년 금고 은행') >= 0);
   s.env.emp = 'E2';
   s.ar.unmount(); s.ar.mount(); await flush();
-  assert.ok(s.els['ar-log'].innerHTML.indexOf('작년 금고 은행') < 0 && s.els['ar-log'].innerHTML.indexOf('아직 질문이 없습니다.') >= 0);
+  assert.ok(s.els['ar-log'].innerHTML.indexOf('작년 금고 은행') < 0 && s.els['ar-log'].innerHTML === '');
   await sendQ(s, '새 사번 질문');
   assert.strictEqual(posts(s)[1].body.follow_of, undefined);
 });

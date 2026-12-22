@@ -9,7 +9,7 @@
   const archive = {};
 
   archive.SCREEN = 'archive';
-  archive.BTN = Object.freeze({ ask: 'ask', preset: 'preset', cite: 'cite_open', histList: 'history_list', histOpen: 'history_open', newChat: 'new_chat' });
+  archive.BTN = Object.freeze({ ask: 'ask', preset: 'preset', cite: 'cite_open', histList: 'history_list', histOpen: 'history_open', histHide: 'history_hide', newChat: 'new_chat' });
   archive.QUESTION_MAX = 300;   // 서버 BAD_QUESTION 경계(1~300자)
   archive.NOT_FOUND_TEXT = '기록에서 찾지 못했습니다.';
   archive.HIDDEN_TEXT = '찾을 수 없습니다. 기록이 없거나 지금 열 수 없는 기록입니다.';   // 권한 밖·없음·기능 꺼짐 모두 같은 문구(없는 것처럼)
@@ -561,30 +561,64 @@
       return { id: String(i.query_id), question: clip(i.question, 48), full: str(i.question), date: archive.kstDate(i.created_at), mode: str(i.mode) };
     });
   };
-  archive.histHtml = function (rows, activeId, state) {
+  // 'YYYY-MM-DD' 의 요일 한 글자. 문자열을 직접 풀어 UTC 로 계산해 시간대 영향이 없다. 형식·날짜가 틀리면 ''.
+  archive.weekdayKo = function (s) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(typeof s === 'string' ? s : '');
+    if (!m) return '';
+    const y = +m[1], mo = +m[2], d = +m[3];
+    const dt = new Date(Date.UTC(y, mo - 1, d));
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return '';
+    return '일월화수목금토'.charAt(dt.getUTCDay());
+  };
+  // 질문 지우기 실패 문구(401·403 은 공통 문구, 그 밖은 짧은 한 줄)
+  archive.hideErrorText = function (status) {
+    if (status === 401 || status === 403) return archive.errorText(status, '', 'history');
+    return '질문을 지우지 못했습니다. 잠시 뒤 다시 시도하세요.';
+  };
+  archive.histHtml = function (rows, activeId, state, sending) {
     let list;
     const off = state === 'off';   // 기능이 꺼져 있음(404) — 목록 자리는 비우고 [새 대화]는 막는다(안내 문구는 가운데 한 곳에만)
     if (off) list = '';
     else if (state === 'error') list = '<p class="ar-none">질문 기록을 불러오지 못했습니다.</p><button type="button" class="ar-retry" data-act="reload-hist">다시 불러오기</button>';
     else if (state === 'loading' && !(rows && rows.length)) list = '<p class="ar-none">불러오는 중…</p>';
-    else if (!rows || !rows.length) list = '<p class="ar-none">아직 질문이 없습니다.</p>';
+    else if (!rows || !rows.length) list = '';   // 비어 있어도 '아직 질문이 없습니다' 문구는 보이지 않는다(12-22 사용자)
     else {
-      list = '<ul class="ar-hl">' + rows.map(function (r) {
-        const on = activeId && r.id === activeId;
-        return '<li><button type="button" class="ar-hi' + (on ? ' on' : '') + '" data-qid="' + esc(r.id) + '" title="' + esc(r.full) + '"' + (on ? ' aria-current="true"' : '') + '>' +
-          '<span class="ar-hq">' + esc(r.question) + '</span>' + (r.date ? '<span class="ar-hd">' + esc(r.date) + '</span>' : '') + '</button></li>';
-      }).join('') + '</ul>';
+      // 날짜별 묶음: 최신 날짜가 위, 같은 날은 들어온 순서 유지, 날짜 없는 항목은 맨 아래 '날짜 없음'.
+      const groups = [];
+      const byDate = Object.create(null);
+      rows.forEach(function (r) {
+        const k = r.date || '';
+        if (!byDate[k]) { byDate[k] = { date: k, rows: [] }; groups.push(byDate[k]); }
+        byDate[k].rows.push(r);
+      });
+      groups.sort(function (a, b) {
+        if (!a.date) return b.date ? 1 : 0;
+        if (!b.date) return -1;
+        return a.date < b.date ? 1 : (a.date > b.date ? -1 : 0);
+      });
+      list = groups.map(function (g) {
+        const wd = archive.weekdayKo(g.date);
+        return '<h4 class="ar-hdt">' + esc(g.date ? g.date + (wd ? ' (' + wd + ')' : '') : '날짜 없음') + '</h4><ul class="ar-hl">' + g.rows.map(function (r) {
+          const on = activeId && r.id === activeId;
+          return '<li class="ar-hli"><button type="button" class="ar-hi' + (on ? ' on' : '') + '" data-qid="' + esc(r.id) + '" title="' + esc(r.full) + '"' + (on ? ' aria-current="true"' : '') + '>' +
+            '<span class="ar-hq">' + esc(r.question) + '</span></button>' +
+            '<button type="button" class="ar-hx" data-hide="' + esc(r.id) + '" aria-label="이 질문을 내 기록에서 지우기" title="지우기"' + (sending ? ' disabled' : '') + '>✕</button></li>';
+        }).join('') + '</ul>';
+      }).join('');
     }
     return '<div class="ar-hh"><h3>내 질문 기록</h3><button type="button" class="ar-new" data-act="new"' + (off ? ' disabled' : '') + '>새 대화</button></div>' + list;
   };
 
   archive.presetsHtml = function (items) {
-    const rows = (Array.isArray(items) ? items : []).filter(function (p) { return p && p.preset_id && p.question; });
+    const rows = (Array.isArray(items) ? items : []).filter(function (p) { return p && (p.preset_id || p.local) && p.question; });
     if (!rows.length) return '';
-    return '<span class="ar-pl">예시 질문</span>' + rows.map(function (p) {
-      return '<button type="button" class="ar-pre" data-pid="' + esc(p.preset_id) + '" data-q="' + esc(p.question) + '">' + esc(p.question) + '</button>';
+    return '<span class="ar-pl">대표 질문</span>' + rows.map(function (p) {
+      return '<button type="button" class="ar-pre" data-pid="' + esc(p.preset_id || '') + '" data-q="' + esc(p.question) + '">' + esc(p.question) + '</button>';
     }).join('');
   };
+  // 서버 대표 질문이 비었거나 실패했을 때 화면에 내장한 기본 대표 질문(번호 없음 — 서버로 preset_id 를 보내지 않는다).
+  archive.FALLBACK_PRESETS = ['작년 국민연금공단 금고 은행', '국민연금공단 12월 9일 이사회 회의록', '국민연금공단 이사회에서 금리 얘기', '국민연금공단 가산금리 바뀐 거지?', '국민연금공단 이사회 출연금']
+    .map(function (q) { return { local: true, question: q }; });
 
   // ── 오른쪽 패널 ─────────────────────────────────────────────────────
   // 기관 상세로 가는 길. 모르는 모양이면 null(단추를 그리지 않는다).
@@ -1015,11 +1049,12 @@
     }).catch(function () { return { ok: false, status: 0, data: null }; });
   }
 
-  function paintHist() { const h = el('ar-hist'); if (h && S) h.innerHTML = archive.histHtml(S.hist, S.qid, S.off ? 'off' : S.histState); }
+  function paintHist() { const h = el('ar-hist'); if (h && S) h.innerHTML = archive.histHtml(S.hist, S.qid, S.off ? 'off' : S.histState, !!S.sending); }
   function paintPresets() {
     const p = el('ar-presets');
     if (!p || !S) return;
-    const html = S.off ? '' : archive.presetsHtml(S.presets);
+    const srv = archive.presetsHtml(S.presets);
+    const html = S.off ? '' : (srv || archive.presetsHtml(archive.FALLBACK_PRESETS));
     p.innerHTML = html;
     p.hidden = !html || S.turns.length > 0;   // 예시 질문은 대화가 비어 있을 때만(새 대화에서 다시 보인다)
   }
@@ -1033,7 +1068,7 @@
       return;
     }
     if (!S.turns.length) {
-      log.innerHTML = '<p class="ar-empty">아직 질문이 없습니다.</p>';
+      log.innerHTML = '';   // 빈 대화는 문구 없이 — 위쪽 '대표 질문' 단추가 기본 화면이다
       return;
     }
     const lastIdx = S.turns.length - 1;
@@ -1183,7 +1218,7 @@
     S.sending = true;
     if (!pick) input.value = '';
     if (S.side) { recSeq += 1; S.side = null; S.rid = ''; S.opener = null; paintSide(); }
-    paintLog(); syncSend();
+    paintLog(); paintHist(); syncSend();
     if (pick && input && input.focus) input.focus();   // 눌린 후보 단추는 paintLog 로 사라진다 — 포커스를 입력칸으로(새 대화와 같은 방식)
     clearWait();
     waitTimer = setInterval(function () {
@@ -1217,8 +1252,8 @@
         loadHist();
       } else {
         st.turns.splice(st.turns.indexOf(turn), 1);   // 낙관적으로 그린 질문을 되돌린다
-        paintLog();
-        if (!pick && !input.value) input.value = q;    // 쓰던 글을 입력칸에 되돌린다(단추로 고른 기관 이름은 입력칸에 넣지 않는다)
+        paintLog(); paintHist();
+        if (!pick && !input.value) input.value = q;   // 쓰던 글을 입력칸에 되돌린다(단추로 고른 기관 이름은 입력칸에 넣지 않는다)
         report(r.status, archive.errCode(r.data), 'search');
         syncSend();
       }
@@ -1251,6 +1286,40 @@
     if (i && i.focus) i.focus();
   }
 
+  // 내 질문 기록에서 한 줄 지우기(숨김). 200·404(이미 없음)면 목록에서 뺀다 — 현재 대화였으면 [새 대화]와 같이 비운다.
+  let hiding = false;
+  function hideQuery(qid) {
+    if (!S || !qid || S.sending || S.off || hiding) return;
+    const st = S;
+    // 공통 확인 창(dlg.confirm). 창이 없으면(옛 환경) 묻지 않고 진행한다. 창이 떠 있는 동안 또 눌러도 겹치지 않게 hiding 으로 막는다.
+    if (root.dlg && root.dlg.confirm) {
+      hiding = true;
+      root.dlg.confirm({ title: '질문 지우기', text: '이 질문을 내 기록에서 지울까요?', go: '지우기', cancel: '취소', danger: true }).then(function (yes) {
+        hiding = false;
+        if (!yes || S !== st) return;
+        doHide(st, qid);
+      });
+      return;
+    }
+    doHide(st, qid);
+  }
+  function doHide(st, qid) {
+    if (hiding) return;
+    hiding = true;
+    fmsg('');
+    api('POST', '/archive/queries/' + encodeURIComponent(qid) + '/hide', archive.BTN.histHide).then(function (r) {
+      hiding = false;
+      if (S !== st) return;
+      if (r.status === 200 || r.status === 404) {
+        const cur = st.qid === qid || st.turns.some(function (t) { return t && t.resp && t.resp.query_id === qid; });
+        st.hist = st.hist.filter(function (h) { return h.id !== qid; });
+        if (cur) newChat(); else paintHist();
+      } else {
+        fmsg(archive.hideErrorText(r.status));
+      }
+    });
+  }
+
   function wire() {
     const app = el('ar-app');
     if (!app || app.dataset.wired) return;
@@ -1265,6 +1334,8 @@
         else openRecord(chip.getAttribute('data-rid'), chip.getAttribute('data-qid') || '', chip, g);
         return;
       }
+      const hx = t.closest('.ar-hx');
+      if (hx) { if (e.stopPropagation) e.stopPropagation(); hideQuery(hx.getAttribute('data-hide')); return; }
       const hi = t.closest('.ar-hi');
       if (hi) { openQuery(hi.getAttribute('data-qid')); return; }
       const pick = t.closest('.ar-pick');

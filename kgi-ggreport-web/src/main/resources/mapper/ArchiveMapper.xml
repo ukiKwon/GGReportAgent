@@ -127,14 +127,27 @@
             #{actorEmpNo,jdbcType=VARCHAR}, #{empVerified}, #{screenId}, #{buttonId}, #{uiValid}, #{loggedAt})
   </insert>
 
+  <!-- 숨김(ARCHIVE_ACT HIDE·OK)은 뺀다. NOT IN 의 NULL 함정은 H.QUERY_ID IS NOT NULL 로 막는다. -->
+  <sql id="notHidden">
+    AND QUERY_ID NOT IN (SELECT H.QUERY_ID FROM ARCHIVE_ACT H
+                          WHERE H.ACTOR_EMP_NO = #{empNo} AND H.ACTION_CD = 'HIDE' AND H.OUTCOME = 'OK' AND H.QUERY_ID IS NOT NULL)
+  </sql>
+
   <select id="selectMyQueries" resultType="ArchiveQuery" flushCache="true">
     SELECT QUERY_ID, QUESTION, ANSWER_MODE, CREATED_AT FROM ARCHIVE_QUERY
-     WHERE EMP_NO = #{empNo} AND ANSWER_MODE &lt;&gt; 'CLARIFY' ORDER BY CREATED_AT DESC, QUERY_ID DESC
+     WHERE EMP_NO = #{empNo} AND ANSWER_MODE &lt;&gt; 'CLARIFY' <include refid="notHidden"/>
+     ORDER BY CREATED_AT DESC, QUERY_ID DESC
   </select>
 
   <select id="selectMyRecentInstIds" resultType="string" flushCache="true">
     SELECT F_INST_ID FROM ARCHIVE_QUERY
-     WHERE EMP_NO = #{empNo} AND F_INST_ID IS NOT NULL ORDER BY CREATED_AT DESC, QUERY_ID DESC
+     WHERE EMP_NO = #{empNo} AND F_INST_ID IS NOT NULL <include refid="notHidden"/>
+     ORDER BY CREATED_AT DESC, QUERY_ID DESC
+  </select>
+
+  <select id="countMyHidden" resultType="int" flushCache="true">
+    SELECT COUNT(*) FROM ARCHIVE_ACT
+     WHERE ACTOR_EMP_NO = #{empNo} AND QUERY_ID = #{queryId} AND ACTION_CD = 'HIDE' AND OUTCOME = 'OK'
   </select>
 
   <select id="selectQuery" resultType="ArchiveQuery" flushCache="true">

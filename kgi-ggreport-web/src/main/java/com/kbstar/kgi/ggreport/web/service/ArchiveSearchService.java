@@ -2322,11 +2322,29 @@ public class ArchiveSearchService {
         return map("items", items);
     }
 
+    /**
+     * 내 목록에서 숨김 — 지우지 않는다(앱 계정 DELETE 없음, 121). 감사 행 HIDE·OK 가 표시다. 이미 숨긴 것은 200(행을 더 쌓지 않음).
+     * 진행 중 AI 작업은 그대로 끝나게 둔다(질의 행이 남아 updateQueryAi 와 충돌 없음). 이어 묻기(follow)는 바꾸지 않는다.
+     */
+    public Map<String, Object> hide(SysUser me, Actor actor, BoardUiIds.Ui ui, String rawQid) {
+        String qid = validQid(rawQid);
+        ArchiveQuery q = qid == null ? null : mapper.selectQuery(qid);
+        boolean sameActor = actor != null && actor.isKnown() && me.getEmpNo().equals(actor.getEmpNo());
+        if (q == null || !me.getEmpNo().equals(q.getEmpNo()) || !sameActor) {
+            recorder.act(null, "QUERY", null, "HIDE", "HIDDEN", actor, ui);   // 남의·없는 것 — 질의 id 를 남기지 않는다
+            throw notFound();
+        }
+        if (mapper.countMyHidden(qid, me.getEmpNo()) == 0) {
+            recorder.act(qid, "QUERY", null, "HIDE", "OK", actor, ui);         // 질문 글 없음 — 누가(사번)·언제·어느 단추만
+        }
+        return map("query_id", qid, "hidden", Boolean.TRUE);
+    }
+
     /** 내 옛 질문을 다시 연다 — 저장된 ref 를 <b>지금 권한으로</b> 다시 판정해 발췌를 새로 만든다(권한을 잃은 문장은 빠진다). */
     public Map<String, Object> query(SysUser me, Actor actor, BoardUiIds.Ui ui, String rawQid) {
         String qid = validQid(rawQid);
         ArchiveQuery q = qid == null ? null : mapper.selectQuery(qid);
-        if (q == null || !me.getEmpNo().equals(q.getEmpNo())) {
+        if (q == null || !me.getEmpNo().equals(q.getEmpNo()) || mapper.countMyHidden(qid, me.getEmpNo()) > 0) {
             recorder.act(qid, null, null, "HISTORY_OPEN", "HIDDEN", actor, ui);
             throw notFound();
         }

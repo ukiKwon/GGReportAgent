@@ -98,6 +98,16 @@ public class ArchiveController {
         return service.query(c.me, c.actor, c.ui, queryId);
     }
 
+    /**
+     * 내 질문 기록에서 지우기(소프트) — 질문·인용·감사 행은 남기고 ARCHIVE_ACT 'HIDE' 한 줄만 더한다. 없음·남의 것·형식 오류는 같은 404.
+     * 주의: '내 것' 판정은 자기신고 사번 기준이다 — 사칭 방지가 아니다.
+     */
+    @PostMapping("/queries/{queryId}/hide")
+    public Map<String, Object> hide(@PathVariable("queryId") String queryId, HttpServletRequest req, HttpServletResponse res) {
+        Call c = open(req, res, "HIDE");
+        return service.hide(c.me, c.actor, c.ui, queryId);
+    }
+
     /** 발췌 먼저·AI 문장 나중 — 내 질의의 AI 문장 상태(PENDING·DONE·FAILED). 없음·남의 것·만료는 같은 404. ARCHIVE_ACT 에는 남기지 않는다(폴링 소음). */
     @GetMapping("/answers/{queryId}/ai")
     public Map<String, Object> aiAnswer(@PathVariable("queryId") String queryId, HttpServletRequest req, HttpServletResponse res) {

@@ -1,3 +1,9 @@
+## 2026-12-22(화) 22:30 아카이브 밤 작업 마무리 — 가장 먼저 읽기 (사용자 퇴근 후 다른 PC에서 이어서 시험)
+- 커밋 e16ae32e(글씨 확대·출처 칩 1개·AI 상세 llm-detail) + 이번 커밋(질문 기록 날짜·요일·✕ 삭제·대표 질문). 상세 이어서 할 일은 NEXT 232 (a)~(k).
+- 사용자 먼저: git pull → 8080 재빌드·재기동 → Ctrl+F5 → docs/시험안내/2026-12-22_2230_…·2050_… 시험. 서버 전체 mvn -q -o test 는 못 돌림(다른 세션 컴파일 충돌) — 이 PC·다른 PC에서 한 번 필요.
+- config: ggreport.archive.llm-detail=false 유지, approval-skip.enabled 는 시연 때만 true(뒤에 false), 모델 데우기 한 번.
+- 아카이브 AI 정리는 2.4b에서 85~100초·일부 오정리 → 시연엔 끔, 큰 모델 재측정은 시연 뒤.
+
 ## 2026-12-22(화) 오후 오늘할일 세션 마무리 — 가장 먼저 읽기
 - 커밋 aba3b971(푸시함). 서버 변경 → mvn package → 8080 재기동. 시험 안내 docs/시험안내/2026-12-22_1600_main_담당자변경결재표시_로그인계정목록.html.
 - 12-23 시연PC: git pull → docs/시연/README.md 'C' 명령 + 순서표. 이미 적재했으면 inst_pack_load → seed_demo_progress → seed_fix_check_dates. OnlyOffice는 README F절 순서(JWT는 그 PC에서 새로 정함). 로그인 DB 목록을 켜려면 그 PC config에만 true, USERS 실명 없음 확인(tools/demo/README 끝 절).

@@ -9,14 +9,14 @@ import java.util.Set;
 /**
  * 기관 아카이브 검색(121) 요청이 싣는 "어느 화면·어느 버튼" 식별자 — {@link MinutesUiIds} 와 같은 규칙(헤더 X-Screen-Id·X-Button-Id,
  * 허용 목록 밖은 원문을 버리고 UNKNOWN). 자기신고 값이라 위조할 수 있다. 화면을 바꾸면 여기와 프런트 상수를 같이 더한다.
- * 허용 버튼: ask(질문 보내기)·preset(예시 질문)·cite_open(인용 열기)·history_list(내 질문 목록)·history_open(내 질문 다시 열기)·new_chat(새 질문).
+ * 허용 버튼: ask(질문 보내기)·preset(예시 질문)·cite_open(인용 열기)·history_list(내 질문 목록)·history_open(내 질문 다시 열기)·new_chat(새 질문)·history_hide(내 목록에서 지우기).
  */
 public final class ArchiveUiIds {
 
     public static final String SCREEN = "archive";
     public static final Set<String> SCREENS = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(SCREEN)));
     public static final Set<String> BUTTONS = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(
-            "ask", "preset", "cite_open", "history_list", "history_open", "new_chat")));
+            "ask", "preset", "cite_open", "history_list", "history_open", "new_chat", "history_hide")));
 
     private ArchiveUiIds() {
     }
