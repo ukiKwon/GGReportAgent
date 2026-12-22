@@ -67,6 +67,8 @@ public class ArchiveSearchService {
     static final int QUESTION_MAX = 300;
     static final int RANK_TOP = 8;
     static final int EXTRACT_N = 3;
+    /** 날짜·기관만으로 '그 기록 전부'를 보는 질문(browse)은 8건까지 — 결정·할 일·발언이 같이 나오게. */
+    static final int BROWSE_N = RANK_TOP;
     static final int NEAR = 3;
     static final int MEMO_PAGE = 200;
     /** 메모 훑기의 안전 천장(권한 거르기 전 행 수) — 상한은 권한을 통과한 수로 세고, 이 천장은 폭주 방지용일 뿐이다(넘으면 truncated). */
@@ -1129,9 +1131,9 @@ public class ArchiveSearchService {
         return ArchiveText.snippet(r.text, toks);
     }
 
-    private static Ans extract(List<Rec> matched, List<String> toks, String from, String to, String label) {
+    private static Ans extract(List<Rec> matched, List<String> toks, String from, String to, String label, int limit) {
         List<Sent> sents = new ArrayList<Sent>();
-        for (int i = 0; i < matched.size() && i < EXTRACT_N; i++) {
+        for (int i = 0; i < matched.size() && i < limit; i++) {
             Rec r = matched.get(i);
             sents.add(new Sent(selectionLead(r, from, to, label) + extractText(r, toks), Collections.singletonList(r.id)));
         }
@@ -1362,7 +1364,7 @@ public class ArchiveSearchService {
             }
         }
         if (ans == null && !matched.isEmpty()) {
-            ans = extract(matched, snipToks, ix.from, ix.to, ix.periodLabel);
+            ans = extract(matched, snipToks, ix.from, ix.to, ix.periodLabel, ix.browse ? BROWSE_N : EXTRACT_N);
         }
         if (ans == null) {
             ans = new Ans("NOT_FOUND", new ArrayList<Sent>(), null);

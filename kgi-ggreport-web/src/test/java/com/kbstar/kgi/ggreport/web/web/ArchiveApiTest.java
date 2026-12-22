@@ -1012,6 +1012,49 @@ public class ArchiveApiTest {
         assertEquals("MINUTES", b.path("intent").path("kinds").get(0).asText());
     }
 
+    @Test
+    public void 월일_질문은_그_날_회의록의_결정_할일_발언을_함께_보이고_다른_날_기록은_뺀다() throws Exception {
+        LocalDate today = LocalDate.parse(Times.todayKst());
+        LocalDate day = LocalDate.of(today.getYear(), 12, 9);
+        if (day.isAfter(today)) {
+            day = day.minusYears(1);   // 연도 말이 없는 미래 날짜는 작년으로 읽는다
+        }
+        String bid = memoFixture();
+        long hit = minutesFixture(bid, HEAD);
+        jdbc.update("UPDATE BOARD_MINUTES SET MEETING_DATE=? WHERE MINUTES_ID=?", day.toString(), hit);
+        String[][] items = {{"TOPIC", "[시연 가상] 금리 본안 논의"}, {"TODO", "[시연 가상] 금리 본안 0.13%p 위원회 결과를 보고"}, {"OTHER", "[시연 가상] 기타 안건"}};
+        for (int n = 0; n < items.length; n++) {
+            jdbc.update("INSERT INTO BOARD_MINUTES_ITEM (MINUTES_ID, ITEM_NO, KIND_CD, SEG_NO, SECTION_NO, SECTION_TITLE, SORT_NO, BODY, EDITED_YN, DONE_YN)"
+                    + " VALUES (?, ?, ?, NULL, 1, '항목', ?, ?, 0, 0)", hit, n + 1, items[n][0], n + 1, items[n][1]);
+        }
+        long other = minutesFixture(bid, HEAD, 990002L);   // 다른 날(2026-11-05) 회의록
+        JsonNode b = searchOk(HEAD, q("12월 9일 회의록"));
+        assertEquals(day.toString(), b.path("intent").path("date_from").asText());
+        assertEquals(day.toString(), b.path("intent").path("date_to").asText());
+        assertTrue(b.path("intent").path("period_label").asText().contains("12월 9일"));
+        assertTrue(b.path("intent").path("browse").asBoolean());
+        assertFalse(b.path("intent").path("kinds_relaxed").asBoolean());
+        assertTrue("결정·할 일·발언이 3건을 넘게 함께 나온다", b.path("citations").size() > 3);
+        boolean todo = false;
+        for (JsonNode c : b.path("citations")) {
+            String id = c.path("id").asText();
+            assertFalse("다른 날 기록은 빠진다", id.endsWith("~" + other) || id.contains("~" + other + "~"));
+            todo = todo || id.equals("MINI~" + hit + "~2");
+        }
+        assertTrue("할 일 항목이 인용에 있다", todo);
+    }
+
+    @Test
+    public void 날짜_없는_낱말_질문은_여전히_3건에서_자른다() throws Exception {
+        String bid = memoFixture();
+        for (int n = 3; n <= 6; n++) {
+            memo(bid, n, "기준금리 확정 추가 메모 " + n);
+        }
+        JsonNode b = searchOk(MEMBER2, q("기준금리 확정", "MEMO"));
+        assertFalse(b.path("intent").path("browse").asBoolean());
+        assertEquals(3, b.path("citations").size());
+    }
+
     // ── qa 12-20 23시 지적 반영(P1-1·P1-2·P2-3·P3) + 실화면 대조(B·E) ────────────────────
 
     @Test

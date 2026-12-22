@@ -219,6 +219,28 @@ public class ArchiveQueryIntentTest {
     }
 
     @Test
+    public void N월_M일은_그_날_하루_기간이고_연도가_없으면_올해_미래면_작년이다() {
+        ArchiveQueryIntent.Intent it = read("국민연금공단 12월 9일 이사회 회의록");
+        assertEquals("2026-12-09", it.from);
+        assertEquals("2026-12-09", it.to);
+        assertEquals("12월 9일(2026-12-09)", it.periodLabel);
+        assertTrue(it.kinds.contains("MINUTES"));
+        List<String> rest = ArchiveQueryIntent.residual(ArchiveText.tokens("국민연금공단 12월 9일 이사회 회의록"), it);
+        assertFalse(rest.contains("12월"));
+        assertFalse(rest.contains("9일"));
+        assertEquals("2025-12-30", read("12월 30일 회의록").from);   // 오늘(12-20)보다 뒤라 작년
+        ArchiveQueryIntent.Intent withYear = read("2025년 12월 9일 회의록");
+        assertEquals("2025-12-09", withYear.from);
+        assertEquals("2025-12-09", withYear.to);
+    }
+
+    @Test
+    public void 없는_날짜와_금액_낱말은_기간으로_읽지_않는다() {
+        assertNull(read("2월 30일 회의록").from);
+        assertNull(read("약정 2000만원 9일 회의록").from);
+    }
+
+    @Test
     public void 작년은_해가_바뀐_2027_01_01에는_2026년이다() {
         ArchiveQueryIntent.Intent it = ArchiveQueryIntent.read("작년", LocalDate.of(2027, 1, 1), null, DICT);
         assertEquals("2026-01-01", it.from);
