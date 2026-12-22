@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시험 안내 — 공고 배점표·제출서류 추출 규칙 보강</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--ok:#1f7a3a;--warn:#a15c00;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:12px;opacity:.85}
+main{max-width:1100px;margin:0 auto;padding:16px 24px 40px}
+.how{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:var(--sub)}
+.c{background:var(--card);border:1px solid var(--line);border-radius:4px;margin:0 0 12px;padding:12px 16px}
+.c h2{margin:0 0 6px;font-size:18px}.meta{font-size:12px;color:var(--sub);margin-bottom:8px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:2px;margin-right:4px;border:1px solid}
+.t-r{color:var(--warn);border-color:var(--warn)}.t-f{color:var(--ok);border-color:var(--ok)}.t-n{color:var(--sub);border-color:var(--line)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:#f0efeb;text-align:center;width:16%}td.chk{width:56px;text-align:center}
+code{background:#f0efeb;padding:0 4px;border-radius:2px}
+</style></head><body>
+<header><h1>공고 배점표·제출서류 추출 규칙 보강 시험 안내</h1><p>RFP 추출 세션 · NEXT 229 P1 6묶음 · 계정: 김영업 3918264 · 이영업(팀장) 5047192 · 마스터 8203417</p></header>
+<main>
+<div class="how"><span class="tag t-r">재기동</span> 서버 코드가 바뀜 — 다른 PC에서 git pull 뒤 <code>mvn package</code>·8080 재기동. 화면은 바뀌지 않음. 단위시험은 통과(SubmitDocRulesTest·ScoringTablePdfLinesTest·ScoringTableMergeTest). 전체 시험 5125건 중 1건 실패(ConfigEnvsSafetyTest — out-local 결재 건너뛰기 설정, 이번 변경과 무관해 보이나 원인 미확인).</div>
+
+<div class="c"><h2>① 탐침 재실행 — 실제 공고에서 고쳐졌는지</h2><div class="meta"><span class="tag t-r">재기동</span>다른 PC · 별도 worktree 권장 · 기준 산출물 <code>C:/dev/rfp_probe_baseline/</code></div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>kgi-ggreport-web</td><td><code>mvn -q -o test -Dtest=RfpSampleProbeTest -Drfp.dir=&lt;공고폴더&gt; -Drfp.out=&lt;출력폴더&gt;</code> 기본과 <code>-Drfp.join=false</code> 두 벌</td><td>직전 출력 rfp_out 과 summary.tsv 비교</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>디자인진흥원 공고문</td><td>제출서류 구역 찾기</td><td>'입찰서류 제출' 제목에서 서류가 나옴(0건 → 후보 있음)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>부동산원 업무제안서 pdf</td><td>제출서류 목록</td><td>'업무제안서 15부'가 쪽번호 '- 2 -' 때문에 사라지지 않음</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>인천 RFP·제안서</td><td>제출서류</td><td>서식 안 '제출서류' 쓰레기 26행 → 진짜 구역 8행, USB 줄 독립 서류, '지참' 문장은 서류가 아님</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>서울교육청 ⑦~⑩</td><td>형제 묶음</td><td>⑦ 확인서 남고 ⑧~⑩에 묶음 이름표</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>수치모델 2026 제안요청서(hwpx)</td><td>조건 칸</td><td>사용인감계 '해당 시', 제3자 동의서 '해당시', 위임장·재직증명서 '대리인 제출시'가 비고로 남음(0/4 → 4/4). 구분 칸 걸리는 서류 수(condLeft=3) 확인</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>수원시 pdf 배점표</td><td>3~5번 대분류</td><td>'3. 시민이용 편의성' 이후 행이 이어짐(재현율 9/18 개선)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>국민연금 배점표(hwpx·pdf)</td><td>끝 판정</td><td>'참고1'·'□ …평가기준' 앞에서 끝나고 total 채워짐. 득점표가 섞이지 않음</td><td class="chk"><input type="checkbox"></td></tr></table></div>
+
+<div class="c"><h2>② 회귀 확인 — 기존에 잘 되던 공고</h2><div class="meta"><span class="tag t-n">시험 없음</span>같은 정답표 qa 재채점</div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>연구재단 4건·수치모델 2026 3건·사학연금·영월·중랑</td><td>배점표 항목·합계</td><td>74/74, 합계 6/6, 17/17, 20/20, 6/6 그대로</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>체육대 '4. 첨부서류'</td><td>제출서류 구역</td><td>약한 제목(첨부서류)로 구역이 열림. 서식 뒤 본문 구역이 깨지지 않음</td><td class="chk"><input type="checkbox"></td></tr></table></div>
+
+<div class="c"><h2>③ 이번에 하지 않은 것 (사용자 12-22 결정)</h2><div class="meta"><span class="tag t-n">시험 없음</span></div>
+<table><tr><th>항목</th><th>상태</th></tr>
+<tr><td>hwp 파일 지원</td><td>하지 않기로 함. 설계 backend-dev/2026-12-22_2148_a7cc7870.md, 보안 검토 결과는 NEXT 229에 보존. 중단된 적용분(HwpBody 등)은 되돌림</td></tr>
+<tr><td>LLM 보조</td><td>이번 범위 아님(규칙 보강만)</td></tr></table></div>
+</main></body></html>

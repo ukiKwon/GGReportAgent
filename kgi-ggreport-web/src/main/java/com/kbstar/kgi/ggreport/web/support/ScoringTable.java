@@ -219,6 +219,11 @@ public final class ScoringTable {
                 }
             }
         }
+        return choose(found, table);
+    }
+
+    /** 후보 표 중 table 번째(넘치면 마지막 + outOfRange). 후보가 없으면 null. HWPX 용. */
+    private static Result choose(List<Tbl> found, int table) {
         if (found.isEmpty()) {
             return null;
         }
@@ -546,7 +551,18 @@ public final class ScoringTable {
     private static final String[] HEAD_COLS = {"평가부문", "평가항목", "세부", "배점", "비고", "평가방법", "평가요소", "평가내용"};
     private static final Pattern TOC_LINE = Pattern.compile("-{3,}|\\.{3,}|…|·{3,}|ㆍ{3,}");
     private static final Pattern SCORE_ROW = Pattern.compile("\\d(?:\\.\\d+)?\\s*(?:정량|정성)\\S{0,3}\\s*$");
-    private static final Pattern TRAIL_NUM = Pattern.compile("\\d(?:\\.\\d+)?\\s*(?:점\\)?|(?:정량|정성)\\S{0,3})?\\s*$");
+    private static final Pattern TRAIL_NUM = Pattern.compile(
+            "(?:\\d(?:\\.\\d+)?\\s*(?:점\\)?|(?:정량|정성)\\S{0,3})?|\\(\\s*\\d{1,3}(?:\\.\\d+)?\\s*\\))\\s*$");
+    /** ④ 점선 없는 목차 줄 — 번호 머리 + 글 + 글자 뒤 쪽번호('6. 제안서 평가항목 및 세부 평가기준 12'). 표 머리 후보에서만 뺀다. */
+    private static final Pattern PLAIN_TOC = Pattern.compile(
+            "^(?:\\d{1,2}\\s*\\.|[Ⅰ-Ⅻ]+\\s*\\.?|[가-하]\\s*\\.|제\\s*\\d{1,2}\\s*[장절])\\s*\\S.*[가-힣)\\]]\\s*\\d{1,3}$");
+    /** ⑥-c 표 뒤 딸린 표 제목 — '참고1 …', '□ …평가기준·득점·환산·감점·산출'. */
+    private static final Pattern SIDE_TABLE = Pattern.compile(
+            "^참고\\s*\\d{1,2}(?!\\d)|^[□■◆◇▣\\u274F\\u2751]\\s*\\S.*(?:평가\\s*기준|세부\\s*평가|득점|환산|감점|산출|기준표)");
+    private static final Pattern DIGIT_TITLE = Pattern.compile("^(\\d{1,2})\\s*\\.(?!\\d)");
+    /** ⑥-d 줄 끝 합계 칸 — '… 계량 5 | 총점 100'. 줄 중간 '합계'(부문 합계)는 인정하지 않는다. */
+    private static final Pattern END_TOTAL = Pattern.compile(
+            "(?:\\|\\s*(?:합\\s*계|총\\s*계|총\\s*점)|\\s(?:총\\s*계|총\\s*점))\\s*[:：]?\\s*(\\d{1,4})\\s*$");
     private static final Pattern TITLE = Pattern.compile("^(?:[가-하]\\.|\\d{1,2}\\.|[Ⅰ-Ⅻ]+\\.?\\s)\\s*\\S.*");
     private static final Pattern BOX_TITLE = Pattern.compile("^[<《【].*");
     private static final Pattern SUB_PAREN_START = Pattern.compile("^\\(\\s*(\\d{1,3})\\s*점\\s*\\)");
@@ -565,9 +581,13 @@ public final class ScoringTable {
         return strongHeadAt(lines, 0);
     }
 
+    private static boolean isPlainToc(String raw) {
+        return PLAIN_TOC.matcher(raw.trim()).find();
+    }
+
     static int strongHeadAt(String[] lines, int from) {
         for (int i = from; i < lines.length; i++) {
-            if (isToc(lines[i])) {
+            if (isToc(lines[i]) || isPlainToc(lines[i])) {
                 continue;
             }
             String s = squeeze(lines[i]);
@@ -625,7 +645,7 @@ public final class ScoringTable {
         for (int i = from; i < lines.length; i++) {
             String s = squeeze(lines[i]);
             if (s.contains(KEY) && s.length() <= 40 && (s.contains("항목") || s.contains("평가"))
-                    && !s.contains("배점한도") && !isToc(lines[i]) && !PDF_SENTENCE.matcher(s).find()) {
+                    && !s.contains("배점한도") && !isToc(lines[i]) && !isPlainToc(lines[i]) && !PDF_SENTENCE.matcher(s).find()) {
                 return i;
             }
         }
@@ -649,24 +669,53 @@ public final class ScoringTable {
     /** 이어지는 쪽에서는 앞 쪽에서 센 배점 줄 수를 {@code scored0}으로 넘긴다. */
     static int endOf(String[] lines, int at, int scored0) {
         int scored = scored0;
+        int lastNo = -1;                              // 표 안에서 마지막으로 본 '1.' 꼴 큰 제목 번호
         for (int i = at + 1; i < lines.length; i++) {
             String t = lines[i].trim();
             if (t.isEmpty()) {
                 continue;
             }
+            Matcher dn = DIGIT_TITLE.matcher(t);
+            int no = dn.find() ? Integer.parseInt(dn.group(1)) : -1;
             if (scored >= 3 && !isToc(t)) {
+                boolean trail = TRAIL_NUM.matcher(t).find();
                 if (BOX_TITLE.matcher(t).matches()) {
                     return i;
                 }
-                if (TITLE.matcher(t).matches() && !TRAIL_NUM.matcher(t).find()) {
+                if (!trail && SIDE_TABLE.matcher(t).find()) {      // '참고1 …'·'□ …평가기준'
                     return i;
                 }
+                if (TITLE.matcher(t).matches() && !trail) {
+                    // 같은 표 안 큰 제목의 다음 번호('2.'→'3. 시민이용 편의성')이고 곧 배점 줄이 이어지면 표 안이다
+                    boolean sequel = no > 0 && lastNo > 0 && no == lastNo + 1 && scoreAhead(lines, i);
+                    if (!sequel) {
+                        return i;
+                    }
+                }
+            }
+            if (no > 0) {
+                lastNo = no;
             }
             if (SCORE_ROW.matcher(t).find() || TRAIL_NUM.matcher(t).find()) {
                 scored++;
             }
         }
         return lines.length;
+    }
+
+    private static boolean scoreAhead(String[] lines, int i) {
+        int seen = 0;
+        for (int k = i + 1; k < lines.length && seen < 3; k++) {
+            String u = lines[k].trim();
+            if (u.isEmpty()) {
+                continue;
+            }
+            seen++;
+            if (!isToc(u) && (SCORE_ROW.matcher(u).find() || TRAIL_NUM.matcher(u).find())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** LINES 합계 — '계 100'·'합 계 | 100' 처럼 합계 낱말로 시작하는 줄의 첫 숫자. 없으면 null(검산용, 값을 고치지 않는다). */
@@ -686,7 +735,9 @@ public final class ScoringTable {
             String t = r.get(0).trim();
             Matcher m = LINE_TOTAL.matcher(t);
             if (m.find()) return Integer.valueOf(m.group(1));
-            Matcher a = SUB_SOGYE.matcher(t);
+            Matcher e = END_TOTAL.matcher(t);
+            if (e.find()) return Integer.valueOf(e.group(1));
+            Matcher a =SUB_SOGYE.matcher(t);
             if (a.find()) {
                 subs++;
                 sum += Integer.parseInt(a.group(1));

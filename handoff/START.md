@@ -1,3 +1,7 @@
+## 2026-12-22(화) 22:50 RFP 배점표·제출서류 추출 세션 마무리 — 가장 먼저 읽기
+- P1 6묶음 규칙 보강 푸시 완료(ScoringTable·SubmitDocRules). hwp 지원은 사용자 결정으로 하지 않음(설계 backend-dev/2026-12-22_2148_a7cc7870.md 보존). 시험 안내 docs/시험안내/2026-12-22_2230_rfp추출_RFP배점표_제출서류_규칙보강.html.
+- 다른 PC에서 이어갈 일(NEXT 229 상세): ①pull 후 전체 mvn test — ConfigEnvsSafetyTest 1건 실패 원인 확인 ②탐침 RfpSampleProbeTest 재실행(기본·-Drfp.join=false), 기준 C:/dev/rfp_probe_baseline/ 비교 ③같은 정답표(qa-verifier/2026-12-22_0137~0149)로 qa 재채점 ④condLeft=3·서식 위치 판정 확인 ⑤그 뒤 P2·P3. 근거: handoff/agents/history/2026-12-22_입찰공고_배점표·제출서류_전수검증.md, handoff/2026-12-22_summary.md `## Session 22:50`.
+
 ## 2026-12-22(화) 22:30 아카이브 밤 작업 마무리 — 가장 먼저 읽기 (사용자 퇴근 후 다른 PC에서 이어서 시험)
 - 커밋 e16ae32e(글씨 확대·출처 칩 1개·AI 상세 llm-detail) + 이번 커밋(질문 기록 날짜·요일·✕ 삭제·대표 질문). 상세 이어서 할 일은 NEXT 232 (a)~(k).
 - 사용자 먼저: git pull → 8080 재빌드·재기동 → Ctrl+F5 → docs/시험안내/2026-12-22_2230_…·2050_… 시험. 서버 전체 mvn -q -o test 는 못 돌림(다른 세션 컴파일 충돌) — 이 PC·다른 PC에서 한 번 필요.

@@ -526,4 +526,114 @@ public class SubmitDocRulesTest {
         assertEquals(1, live(p).size());
         assertEquals("1부", byName(p, "제안서 원본").copies);
     }
+
+    // ── NEXT 229 P1 규칙 보강(12-22): ①약한 제목 ②대시 줄·쪽번호 ③서식 안 제목 ④붙은 쪽번호 목차 ⑤표 칸 조건 ──
+
+    @Test
+    public void 입찰서류_제출_제목은_약한_제목으로_구역을_연다() {
+        assertFalse(SubmitDocRules.isTitle("4. 제안서 및 입찰서류 제출 (접수마감일 14:00까지 도착 必)"));
+        assertTrue(SubmitDocRules.isWeakTitle("4. 제안서 및 입찰서류 제출 (접수마감일 14:00까지 도착 必)"));
+        SubmitDocRules.Parsed p = SubmitDocRules.parse(lines(
+                "4. 제안서 및 입찰서류 제출 (접수마감일 14:00까지 도착 必)",
+                "1) 제안서", "· 제안서 원본 1부",
+                "2) 계량평가 증빙자료", "3) 입찰참가신청서 1부", "5. 기타 사항"), dl());
+        assertTrue(p.found);
+        assertEquals(4, live(p).size());
+        assertEquals("계량평가 증빙자료", live(p).get(2).name);
+    }
+
+    @Test
+    public void 첨부서류_제목은_약한_제목이고_핵심_제목이_서류를_내면_쓰지_않는다() {
+        SubmitDocRules.Parsed w = SubmitDocRules.parse(lines(
+                "4. 첨부서류", "1) 정관 1부", "2) 법인등기부등본 1부", "5. 기타"), dl());
+        assertEquals(2, live(w).size());
+        SubmitDocRules.Parsed c = SubmitDocRules.parse(lines(
+                "□ 제출서류", "○ 서류가 1부",
+                "4. 첨부서류", "1) 정관 1부", "2) 등기부등본 1부", "3) 인감증명서 1부"), dl());
+        assertEquals(1, live(c).size());
+        assertEquals("서류가", live(c).get(0).name);
+        assertFalse(SubmitDocRules.isWeakTitle("부속서류 및 첨부서류 각 1부"));   // 부수가 있으면 서류 줄
+        assertFalse(SubmitDocRules.isWeakTitle("붙임 1. 첨부서류"));
+    }
+
+    @Test
+    public void 쪽번호_줄은_부모_서류를_지우지_않는다() {
+        SubmitDocRules.Parsed p = SubmitDocRules.parse(lines(
+                "가. 제출서류", "1) 업무제안서 15부", "- 2 -", "2) 입찰 참여 신청서 1부"), dl());
+        assertEquals(2, live(p).size());
+        assertEquals("15부", byName(p, "업무제안서").copies);
+    }
+
+    @Test
+    public void 부수_있는_번호_서류_아래_형제_묶음_머리는_묶음이름이고_부모는_남는다() {
+        SubmitDocRules.Parsed p = SubmitDocRules.parse(lines(
+                "2. 제출서류", "⑦ 선택 확인서 1부",
+                "- 사업부서 제안서 평가 관련 서류 (⑧~⑩)",
+                "⑧ 제안서 10부", "⑨ 제안서 PDF 파일이 담긴 USB 1개", "3. 기타"), dl());
+        assertEquals(3, live(p).size());
+        assertNull(byName(p, "선택 확인서").group);
+        assertEquals("사업부서 제안서 평가 관련 서류", byName(p, "제안서").group);
+    }
+
+    @Test
+    public void 부수_있는_서류_아래_USB_줄은_독립_서류이고_지참_문장은_안내다() {
+        SubmitDocRules.Parsed p = SubmitDocRules.parse(lines(
+                "2. 제출서류",
+                "2) 제안서 10부(원본1·사본9) 및 증빙서류·부속서류 일체",
+                "- 제안서 원본의 전자파일이 저장된 USB 1개를 보관용으로 별도 제출",
+                "- 접수 시 사용 인감 확인서 및 사용인감(도장)을 지참",
+                "3) 서약서 1부"), dl());
+        assertEquals(3, live(p).size());
+        for (SubmitDocRules.Doc d : live(p)) assertFalse(d.name.contains("지참"));
+        assertEquals(1, count(p.notes, SubmitDocRules.CAUTION));
+    }
+
+    @Test
+    public void 부수가_붙은_줄과_문장_줄과_붙임_머리는_제목이_아니다() {
+        assertFalse(SubmitDocRules.isTitle("2. 제안공고에서 정한 제출서류 각 1부"));
+        assertFalse(SubmitDocRules.isTitle("두 승낙하고 구비서류를 첨부하여 입찰참가를 신청합니다."));
+        assertFalse(SubmitDocRules.isTitle("붙임 1. 제출서류"));
+        assertTrue(SubmitDocRules.isTitle("4. 제출서류 (원본 1부)"));
+    }
+
+    @Test
+    public void 서식_안_붙임_제출서류_줄이_서류_수로_진짜_구역을_이기지_못한다() {
+        SubmitDocRules.Parsed p = SubmitDocRules.parse(lines(
+                "라. 제출서류", "1) 참가신청서 1부", "2) 서약서 1부", "3) 위임장 1부",
+                "마. 기타", "별지 2 참가신청서", "붙임 1. 사업자등록증 사본 1부",
+                "2. 제안공고에서 정한 제출서류 각 1부",
+                "1) 신용평가 등급", "2) 재무지표", "3) 금리", "4) 영업소", "5) 운영계획"), dl());
+        assertEquals(3, live(p).size());
+        assertEquals("참가신청서", live(p).get(0).name);
+    }
+
+    @Test
+    public void 쪽번호가_글자에_붙은_목차_줄은_제목이_아니다() {
+        assertFalse(SubmitDocRules.isTitle("Ⅵ. 제출서류 및 제출방법18"));
+        assertTrue(SubmitDocRules.isTitle("Ⅵ 제출서류 및 입찰일정"));
+        SubmitDocRules.Parsed p = SubmitDocRules.parse(lines(
+                "목 차", "Ⅵ. 제출서류 및 제출방법18", "Ⅶ. 입찰일정 및 서류제출19",
+                "Ⅵ 제출서류 및 입찰일정", "1. 입찰참가신청서 1부", "2. 사업자등록증 사본 1부", "Ⅶ 유의사항"), dl());
+        assertEquals(2, live(p).size());
+    }
+
+    @Test
+    public void 표_칸_목록의_조건_칸은_앞_서류의_비고이고_구분_칸_조건은_뒤_서류에_건다() {
+        SubmitDocRules.Parsed p = SubmitDocRules.parse(lines(
+                "1. 제출서류 목록", "구 분", "서 식", "비 고", "참가자격 관련 서류",
+                "사업자등록증 사본 1부",
+                "사용인감계 1부", "제8호", "해당 시",
+                "제3자 제공 동의서 1부", "제13호", "해당시",
+                "대리인", "제출시",
+                "위임장 1부", "제14호",
+                "재직증명서 및 4대보험가입증명원 각 1부",
+                "2. 다음"), dl());
+        assertEquals(5, live(p).size());
+        assertNull(byName(p, "사업자등록증 사본").memo);
+        assertEquals("해당 시", byName(p, "사용인감계").memo);
+        assertEquals("제8호", byName(p, "사용인감계").form);
+        assertEquals("해당시", byName(p, "제3자 제공 동의서").memo);
+        assertEquals("대리인 제출시", byName(p, "위임장").memo);
+        assertEquals("대리인 제출시", byName(p, "재직증명서 및 4대보험가입증명원").memo);
+    }
 }
