@@ -5,7 +5,7 @@
 - 아카이브 AI 정리는 2.4b에서 85~100초·일부 오정리 → 시연엔 끔, 큰 모델 재측정은 시연 뒤.
 
 ## 2026-12-22(화) 밤 최종 시연PC(I010017-052229) 세팅·리허설 — 가장 먼저 읽기
-- 한 일: Python 3.12.8(C:devpython)·OnlyOffice 10.0.0 설치(8701, healthcheck true)·link/jwt-secret 맞춤(jwt 는 local.json 값과 같아야 함)·exaone3.5:2.4b·시연 데이터 적재(bootstrap check 섬진흥원 외 전부 맞음)·approval-skip=false·단추 문구 [공동 수정하기](b05a5a35).
+- 한 일: Python 3.12.8(C:\dev\python)·OnlyOffice 10.0.0 설치(8701, healthcheck true)·link/jwt-secret 맞춤(jwt 는 local.json 값과 같아야 함)·exaone3.5:2.4b·시연 데이터 적재(bootstrap check 섬진흥원 외 전부 맞음)·approval-skip=false·단추 문구 [공동 수정하기](b05a5a35).
 - API 리허설 결과·바뀐 값·아카이브 확정 문구(3번 "국민연금공단 12월 9일 이사회 회의록", 4번 "지난번 가산금리는 얼마였어?"): docs/시연/2026-12-23_시연_리허설체크.md (f)절.
 - 시연 전 남은 것: 국민연금 건 #603(BOARD_RES 가짜값 xlsx)·#604(FIN_DOC 다른 기관 xlsx) 화면에서 삭제, 공동 수정 편집 후 새 판 저장 확인, 화면 한 바퀴(0·② 경과 팝업·대시보드), 푸시.
 
