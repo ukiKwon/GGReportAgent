@@ -393,6 +393,74 @@ public class ArchiveApiTest {
         assertEquals(404, status(read("/archive/queries/aq-" + "0123456789abcdef", MEMBER2, "history_open")));
     }
 
+    private MvcResult hide(String qid, String emp) throws Exception {
+        MockHttpServletRequestBuilder b = post("/archive/queries/" + qid + "/hide").header("X-Screen-Id", "archive").header("X-Button-Id", "history_hide");
+        if (emp != null) {
+            b = b.header("X-Emp-No", emp);
+        }
+        return mockMvc.perform(b).andReturn();
+    }
+
+    @Test
+    public void 질문_기록을_지우면_내_목록에서만_숨고_질문_인용_감사_행은_남는다_H1() throws Exception {
+        memoFixture();
+        String qid = searchOk(MEMBER2, q("기준금리 확정", "MEMO")).path("query_id").asText();
+        int cites = count("SELECT COUNT(*) FROM ARCHIVE_QUERY_CITE WHERE QUERY_ID=?", qid);
+        MvcResult h = hide(qid, MEMBER2);
+        assertEquals(text(h), 200, status(h));
+        assertTrue(json(h).path("hidden").asBoolean());
+        assertEquals(qid, json(h).path("query_id").asText());
+        assertEquals(0, json(read("/archive/queries", MEMBER2, "history_list")).path("items").size());
+        assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_QUERY WHERE QUERY_ID=?", qid));
+        assertEquals(cites, count("SELECT COUNT(*) FROM ARCHIVE_QUERY_CITE WHERE QUERY_ID=?", qid));
+        assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='HIDE' AND OUTCOME='OK' AND QUERY_ID=? AND ACTOR_EMP_NO=? AND BUTTON_ID='history_hide'", qid, MEMBER2));
+        assertEquals("ACT 어디에도 질문 글이 없다", 0, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE REF_KEY LIKE '%기준금리%'"));
+        // 이미 숨긴 것을 또 지워도 200, 행은 더 쌓이지 않는다
+        assertEquals(200, status(hide(qid, MEMBER2)));
+        assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='HIDE' AND OUTCOME='OK' AND QUERY_ID=?", qid));
+        // 숨긴 질문은 다시 열 수 없다
+        assertEquals(404, status(read("/archive/queries/" + qid, MEMBER2, "history_open")));
+        assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='HISTORY_OPEN' AND OUTCOME='HIDDEN' AND QUERY_ID=?", qid));
+    }
+
+    @Test
+    public void 남의_질문_없는_질문_형식_오류는_같은_404이고_내_목록은_그대로다_H2() throws Exception {
+        memoFixture();
+        String qid = searchOk(MEMBER2, q("기준금리 확정", "MEMO")).path("query_id").asText();
+        assertEquals(404, status(hide(qid, LEAD2)));
+        assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='HIDE' AND OUTCOME='HIDDEN' AND QUERY_ID IS NULL AND ACTOR_EMP_NO=?", LEAD2));
+        assertEquals(0, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='HIDE' AND OUTCOME='OK'"));
+        assertEquals(1, json(read("/archive/queries", MEMBER2, "history_list")).path("items").size());
+        assertEquals(404, status(hide("not-a-query", MEMBER2)));
+        assertEquals(404, status(hide("aq-0123456789abcdef", MEMBER2)));
+    }
+
+    @Test
+    public void 질문_두_개_중_하나만_지우면_남은_것만_목록에_나온다_H3() throws Exception {
+        memoFixture();
+        String a = searchOk(MEMBER2, q("기준금리 확정", "MEMO")).path("query_id").asText();
+        String b = searchOk(MEMBER2, q("출연금 한도", "MEMO")).path("query_id").asText();
+        assertEquals(200, status(hide(a, MEMBER2)));
+        JsonNode items = json(read("/archive/queries", MEMBER2, "history_list")).path("items");
+        assertEquals(1, items.size());
+        assertEquals(b, items.get(0).path("query_id").asText());
+    }
+
+    @Test
+    public void 지우기는_기능이_꺼지면_404_앞단_인증이_필수면_403이다_H4() throws Exception {
+        memoFixture();
+        String qid = searchOk(MEMBER2, q("기준금리 확정", "MEMO")).path("query_id").asText();
+        assertEquals(401, status(hide(qid, null)));
+        ReflectionTestUtils.setField(settings, "requireVerified", true);
+        MvcResult v = hide(qid, MEMBER2);
+        assertEquals(403, status(v));
+        assertEquals("VERIFIED_REQUIRED", json(v).path("detail").path("code").asText());
+        ReflectionTestUtils.setField(settings, "requireVerified", false);
+        ReflectionTestUtils.setField(settings, "enabled", false);
+        assertEquals(404, status(hide(qid, MEMBER2)));
+        assertEquals(0, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='HIDE' AND OUTCOME='OK'"));
+    }
+
     @Test
     public void 권한을_잃은_뒤_옛_질문을_열면_그_인용이_걸린_문장은_빠진다() throws Exception {
         String bid = memoFixture();

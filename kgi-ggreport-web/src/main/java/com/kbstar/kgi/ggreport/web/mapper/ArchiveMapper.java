@@ -77,4 +77,7 @@ public interface ArchiveMapper {
 
     /** 이 질의가 이 사번 것인가(패널의 query_id 연결용). */
     int countMyQuery(@Param("queryId") String queryId, @Param("empNo") String empNo);
+
+    /** 내가 '내 목록에서 숨김'한 질의인가 — ARCHIVE_ACT HIDE·OK 행(추가 전용 감사 행이 곧 표시). 사번은 WHERE 에만. */
+    int countMyHidden(@Param("queryId") String queryId, @Param("empNo") String empNo);
 }

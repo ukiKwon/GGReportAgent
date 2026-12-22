@@ -1,7 +1,13 @@
-## 2026-12-22(화) 밤 최종 시연PC(I010017-052229) 점검 — 가장 먼저 읽기
-- 확인: 브랜치 최신·MySQL 켜짐·Ollama 켜짐(gemma3:4b만, exaone3.5:2.4b 없음)·8080 꺼짐·Python 없음(C:\dev\python 없음)·OnlyOffice 미설치·설치본 C:\dev\_dl\onlyoffice 없음. config 키 대조는 권한으로 막혀 사용자 명령으로 안내.
-- 진행(19:30~): Python 3.12.8 설치(C:devpython)·OnlyOffice 설치본 받음(해시·서명 일치, 관리자 설치는 사용자)·link-secret 넣음·시연 데이터 적재·bootstrap check 섬진흥원 외 전부 맞음(리허설체크 끝 줄). 남은 것: OnlyOffice 관리자 설치·jwt-secret, approval-skip=false 재기동, 화면 확인.
-- 순서: ①Python 반입 ②ollama pull exaone3.5:2.4b(반입) ③config 키 diff·순서표 0-4 값 ④apply-mysql·계정 SQL·8080 기동·백업 ⑤tools/demo 적재(docs/시연/README.md 5)·검증 ⑥approval-skip=false 재기동 ⑦리허설체크 docs/시연/2026-12-23_시연_리허설체크.md (d). OnlyOffice는 선택(설치본 반입 필요).
+## 2026-12-22(화) 22:30 아카이브 밤 작업 마무리 — 가장 먼저 읽기 (사용자 퇴근 후 다른 PC에서 이어서 시험)
+- 커밋 e16ae32e(글씨 확대·출처 칩 1개·AI 상세 llm-detail) + 이번 커밋(질문 기록 날짜·요일·✕ 삭제·대표 질문). 상세 이어서 할 일은 NEXT 232 (a)~(k).
+- 사용자 먼저: git pull → 8080 재빌드·재기동 → Ctrl+F5 → docs/시험안내/2026-12-22_2230_…·2050_… 시험. 서버 전체 mvn -q -o test 는 못 돌림(다른 세션 컴파일 충돌) — 이 PC·다른 PC에서 한 번 필요.
+- config: ggreport.archive.llm-detail=false 유지, approval-skip.enabled 는 시연 때만 true(뒤에 false), 모델 데우기 한 번.
+- 아카이브 AI 정리는 2.4b에서 85~100초·일부 오정리 → 시연엔 끔, 큰 모델 재측정은 시연 뒤.
+
+## 2026-12-22(화) 밤 최종 시연PC(I010017-052229) 세팅·리허설 — 가장 먼저 읽기
+- 한 일: Python 3.12.8(C:devpython)·OnlyOffice 10.0.0 설치(8701, healthcheck true)·link/jwt-secret 맞춤(jwt 는 local.json 값과 같아야 함)·exaone3.5:2.4b·시연 데이터 적재(bootstrap check 섬진흥원 외 전부 맞음)·approval-skip=false·단추 문구 [공동 수정하기](b05a5a35).
+- API 리허설 결과·바뀐 값·아카이브 확정 문구(3번 "국민연금공단 12월 9일 이사회 회의록", 4번 "지난번 가산금리는 얼마였어?"): docs/시연/2026-12-23_시연_리허설체크.md (f)절.
+- 시연 전 남은 것: 국민연금 건 #603(BOARD_RES 가짜값 xlsx)·#604(FIN_DOC 다른 기관 xlsx) 화면에서 삭제, 공동 수정 편집 후 새 판 저장 확인, 화면 한 바퀴(0·② 경과 팝업·대시보드), 푸시.
 
 ## 2026-12-22(화) 오후 오늘할일 세션 마무리 — 가장 먼저 읽기
 - 커밋 aba3b971(푸시함). 서버 변경 → mvn package → 8080 재기동. 시험 안내 docs/시험안내/2026-12-22_1600_main_담당자변경결재표시_로그인계정목록.html.

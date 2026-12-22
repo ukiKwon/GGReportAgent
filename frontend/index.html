@@ -1185,7 +1185,15 @@
   .ar-hi.on { background:var(--panel); border-color:var(--accent-color); font-weight:700; }
   .ar-hi { white-space:normal; }   /* 전역 button nowrap 을 풀어 긴 질문이 가로로 넘치지 않게 */
   .ar-hq { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-clamp:2; overflow:hidden; overflow-wrap:anywhere; max-width:100%; }
-  .ar-hd { font-size:15px; font-weight:400; color:var(--muted); font-family:var(--mono); }
+  .ar-hdt { margin:6px 0 0; padding:4px 2px; font:inherit; font-size:16px; font-weight:700; line-height:1.5; color:var(--muted); font-family:var(--mono); border-bottom:1px solid var(--line-strong); }
+  .ar-hdt:first-child { margin-top:0; }
+  .ar-hli { position:relative; }   /* 항목 오른쪽 위에 삭제 단추(✕)가 붙는 자리 */
+  .ar-hli .ar-hi { padding-right:34px; }   /* 질문 글이 ✕ 와 겹치지 않게 */
+  .ar-hx { position:absolute; top:4px; right:4px; width:26px; height:26px; padding:0; display:none; align-items:center; justify-content:center; font:inherit; font-size:16px; line-height:1; color:var(--muted); background:var(--panel); border:1px solid var(--line); border-radius:var(--r); cursor:pointer; }
+  .ar-hli:hover .ar-hx, .ar-hli:focus-within .ar-hx, .ar-hx:focus { display:inline-flex; }
+  .ar-hx:hover { color:var(--red); border-color:var(--red); }
+  .ar-hx:disabled { opacity:.4; cursor:not-allowed; }
+  .ar-hx:focus-visible { outline:2px solid var(--accent-color); outline-offset:2px; }
   .ar-none { margin:0; font-size:16px; color:var(--muted); }
   .ar-main { display:flex; flex-direction:column; gap:8px; min-width:0; min-height:0; padding:10px 14px; }
   .ar-formmsg { margin:0; font-size:16px; line-height:1.5; color:var(--red); }
@@ -1305,7 +1313,9 @@
   .cr-fold[open] > .cr-tbl { margin-top:8px; }
   .cr-tc .ar-chip { margin:0; }
   .ar-a mark, .ar-quote mark { background:color-mix(in srgb, var(--yellow) 22%, var(--panel)); color:inherit; border-radius:var(--r-sm); padding:0 2px; }
-  .ar-presets { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; font-size:16px; color:var(--muted); }
+  .ar-presets { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px 12px; font-size:16px; color:var(--muted); background:var(--panel2); border:1px solid var(--line-strong); border-radius:var(--r); }
+  .ar-presets .ar-pl { flex-basis:100%; font-weight:700; color:var(--fg); }
+  .ar-presets[hidden] { display:none; }
   .ar-pre { min-height:34px; padding:2px 12px; font:inherit; font-size:16px; color:var(--fg); background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r); cursor:pointer; text-align:left; }
   .ar-pre:hover { background:var(--panel2); border-color:var(--accent-color); }
   .ar-pk { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; margin-top:6px; }
@@ -6220,9 +6230,9 @@ review, the verdict, and DESIGN.md
   <div id="ar-app" class="ar-app">
     <nav id="ar-hist" class="ar-hist" aria-label="내 질문 기록"></nav>
     <div class="ar-main">
+      <div id="ar-presets" class="ar-presets" role="group" aria-label="대표 질문" hidden></div>
       <div id="ar-log" class="ar-log" role="region" aria-label="질문과 답"></div>
       <p id="ar-live" class="sr-only" role="status"></p>
-      <div id="ar-presets" class="ar-presets" hidden></div>
       <p id="ar-formmsg" class="ar-formmsg" role="alert" hidden></p>
       <form id="ar-form" class="ar-form">
         <textarea id="ar-input" rows="2" maxlength="300" aria-label="질문 입력" placeholder="예: 작년 국민연금공단 금고 은행 (Enter 전송, Shift+Enter 줄바꿈)"></textarea>
