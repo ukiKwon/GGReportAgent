@@ -539,9 +539,9 @@ public class PrepAttachApiTest {
         assertEquals(1, t.path("files").asInt());   // 살펴본 후보는 T4 하나뿐 — SUBMIT 은 세지 않는다
     }
 
-    /** 담당자 변경(사용자 12-08): 목표 건은 팀장 결재, 승인하면 반영하고 들어온·빠진 사람에게 알린다. 현재 담당자·영업팀장만. */
+    /** 담당자 변경(사용자 12-08 → 12-22): 목표 건도 같은 팀이면 결재 없이 바로 반영하고 지정된 사람·팀장에게 쪽지. 현재 담당자·영업팀장만. */
     @Test
-    public void 담당자_변경은_팀장_결재로_올라가고_승인하면_반영된다() throws Exception {
+    public void 같은_팀_담당자_변경은_결재_없이_바로_반영되고_쪽지가_간다() throws Exception {
         String bid = opened();   // 담당자 = 윤서준(MEMBER2)
         String path = "/bidcases/" + bid + "/prep/assignees/change";
         assertEquals(403, postJson(path, DESIGNER, "{\"add_emp_nos\":" + arr(MEMBER) + ",\"reason\":\"인사 이동\"}").getResponse().getStatus());
@@ -556,46 +556,76 @@ public class PrepAttachApiTest {
         MvcResult ok = postJson(path, MEMBER2, "{\"add_emp_nos\":" + arr(MEMBER) + ",\"reason\":\"함께 맡음\"}");
         assertEquals(text(ok), 200, ok.getResponse().getStatus());
         JsonNode o = json(ok);
-        assertEquals("APPROVAL", o.path("mode").asText());
+        assertEquals("DIRECT", o.path("mode").asText());   // 12-22 — 같은 팀이면 결재 없이 바로
         assertTrue(o.path("can_view").asBoolean());
-        long id = o.path("req_id").asLong();
-        assertEquals(1, count("SELECT COUNT(*) FROM APPROVAL_STEP WHERE REQ_ID=? AND APPROVER_EMP_NO=?", id, LEAD));
-        assertEquals(1, count("SELECT COUNT(*) FROM BID_ASSIGNMENT WHERE BID_CASE_ID=? AND ACTIVE_YN=1", bid));
-        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD='ASSIGNEE_CHANGE' AND OUTCOME='OK' AND TASK_CD='APPROVAL_REQ'", bid));
-        assertEquals(0, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림' AND RECIPIENT=? AND CONTENT LIKE '[담당자 %'", MEMBER));
-        JsonNode viewer = json(getAs("/bidcases/" + bid + "/prep", MEMBER2)).path("viewer");
-        assertEquals("APPROVAL", viewer.path("assignee_change_mode").asText());
-        assertEquals(id, viewer.path("assignee_change_pending_req_id").asLong());
-        assertFalse(viewer.path("assignee_change_skip_available").asBoolean());
-        int m2Notes0 = count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림' AND RECIPIENT=? AND CONTENT LIKE '[담당자 %'", MEMBER2);   // 개설 승인 때 받은 지정 쪽지(12-11)는 빼고 센다
-        assertEquals(200, decide(LEAD, id, "APPROVE").getResponse().getStatus());
+        assertEquals(0, o.path("req_id").asLong());
         assertEquals(2, count("SELECT COUNT(*) FROM BID_ASSIGNMENT WHERE BID_CASE_ID=? AND ACTIVE_YN=1", bid));
-        assertEquals(1, count("SELECT COUNT(*) FROM BID_ASSIGN_LOG WHERE BID_CASE_ID=? AND ACTION_CD='ADD' AND TARGET_EMP_NO=? AND REQ_ID=? AND ACTOR_EMP_NO=?", bid, MEMBER, id, LEAD));
-        assertEquals(1, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림' AND RECIPIENT=? AND CONTENT LIKE '[담당자 지정]%' AND CONTENT NOT LIKE '%함께 맡음%'", MEMBER));
-        assertEquals(0, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림' AND CONTENT LIKE '%시연 자동 승인%'"));   // NEXT 172 P1 — 실제 승인에는 시연 표시 없음
-        assertEquals(m2Notes0, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림' AND RECIPIENT=? AND CONTENT LIKE '[담당자 %'", MEMBER2));   // 남은 담당자에게는 보내지 않는다
-        assertTrue(json(getAs("/bidcases/" + bid + "/prep", MEMBER2)).path("viewer").path("assignee_change_pending_req_id").asLong() == 0);
-        // 이어서 새 담당자가 옛 담당자를 빼는 요청 — 팀장 승인 뒤 한 명 남고, 빠진 사람은 해제 쪽지를 받는다
+        assertEquals(0, count("SELECT COUNT(*) FROM APPROVAL_REQUEST WHERE REQ_TYPE='ASSIGNEE_CHANGE' AND REQUESTER_EMP_NO=?", MEMBER2));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_ASSIGN_LOG WHERE BID_CASE_ID=? AND ACTION_CD='ADD' AND TARGET_EMP_NO=? AND REQ_ID IS NULL AND ACTOR_EMP_NO=?", bid, MEMBER, MEMBER2));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD='ASSIGNEE_CHANGE' AND OUTCOME='OK' AND TASK_CD='DIRECT_TEAM'", bid));
+        assertEquals(1, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림' AND RECIPIENT=? AND CONTENT LIKE '[담당자 변경]%'", MEMBER));   // 지정된 사람
+        assertEquals(1, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림' AND RECIPIENT=? AND CONTENT LIKE '[담당자 변경]%'", LEAD));     // 그 팀 영업팀장
+        assertEquals(0, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림' AND RECIPIENT=? AND CONTENT LIKE '[담당자 변경]%'", MEMBER2));   // 요청자 본인은 제외
+        JsonNode viewer = json(getAs("/bidcases/" + bid + "/prep", MEMBER2)).path("viewer");
+        assertEquals("DIRECT", viewer.path("assignee_change_mode").asText());
+        assertFalse(viewer.path("assignee_change_skip_available").asBoolean());
+        // 이어서 새 담당자가 옛 담당자를 빼는 요청 — 역시 바로 반영되고 한 명 남는다
         MvcResult rm = postJson(path, MEMBER, "{\"remove_emp_nos\":" + arr(MEMBER2) + ",\"reason\":\"업무 조정\"}");
         assertEquals(text(rm), 200, rm.getResponse().getStatus());
-        assertEquals(200, decide(LEAD, json(rm).path("req_id").asLong(), "APPROVE").getResponse().getStatus());
+        assertEquals("DIRECT", json(rm).path("mode").asText());
         assertEquals(1, count("SELECT COUNT(*) FROM BID_ASSIGNMENT WHERE BID_CASE_ID=? AND ACTIVE_YN=1", bid));
-        assertEquals(1, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림' AND RECIPIENT=? AND CONTENT LIKE '[담당자 해제]%'", MEMBER2));
+        assertEquals(1, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림' AND RECIPIENT=? AND CONTENT LIKE '[담당자 변경]%'", MEMBER2));   // 빠진 사람
         assertEquals(403, upload(bid, MEMBER2, "NOTICE", "a.pdf", pdf("x y z", false)).getResponse().getStatus());   // 빠진 사람은 더 올리지 못한다
     }
 
-    /** 사용자 12-08: 영업팀장이 관련되면(자기 추가) 영업부장 결재. */
+    /** 사용자 12-22(A안): 영업팀장이 관련돼도 같은 팀이면 결재 없이 바로 반영한다. */
     @Test
-    public void 팀장_자기_추가는_영업부장_결재다() throws Exception {
+    public void 팀장_자기_추가도_같은_팀이면_바로_반영된다() throws Exception {
         String bid = opened();   // 담당자 = 윤서준(MEMBER2), LEAD 는 담당이 아닌 같은 팀 팀장
         String path = "/bidcases/" + bid + "/prep/assignees/change";
         MvcResult ok = postJson(path, LEAD, "{\"add_emp_nos\":" + arr(LEAD) + ",\"reason\":\"직접 맡음\"}");
         assertEquals(text(ok), 200, ok.getResponse().getStatus());
-        assertEquals("APPROVAL", json(ok).path("mode").asText());
-        long id = json(ok).path("req_id").asLong();
-        assertEquals(1, count("SELECT COUNT(*) FROM APPROVAL_STEP WHERE REQ_ID=? AND APPROVER_EMP_NO=?", id, HEAD));
-        assertEquals(200, decide(HEAD, id, "APPROVE").getResponse().getStatus());
+        assertEquals("DIRECT", json(ok).path("mode").asText());
         assertEquals(2, count("SELECT COUNT(*) FROM BID_ASSIGNMENT WHERE BID_CASE_ID=? AND ACTIVE_YN=1", bid));
+        assertEquals(0, count("SELECT COUNT(*) FROM APPROVAL_REQUEST WHERE REQ_TYPE='ASSIGNEE_CHANGE' AND REQUESTER_EMP_NO=?", LEAD));
+    }
+
+    /** 사용자 12-22: 다른 팀 담당이 섞인 목표 건은 종전대로 결재형 — 요청 행·결재선이 생기고 viewer 도 APPROVAL. */
+    @Test
+    public void 다른_팀_담당이_섞인_건의_담당자_변경은_결재형이다() throws Exception {
+        String lead2 = "5640327";
+        String bid = opened();   // 담당자 = 윤서준(MEMBER2)
+        jdbc.update("INSERT INTO BID_ASSIGNMENT (BID_CASE_ID, EMP_NO, ACTIVE_YN, ASSIGNED_BY, ASSIGNED_AT) VALUES (?,?,1,?,?)", bid, lead2, LEAD, Times.nowIso());
+        flushCache();
+        String path = "/bidcases/" + bid + "/prep/assignees/change";
+        MvcResult r = postJson(path, MEMBER2, "{\"remove_emp_nos\":" + arr(lead2) + ",\"reason\":\"다른 팀 정리\"}");
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        assertEquals("APPROVAL", json(r).path("mode").asText());
+        long id = json(r).path("req_id").asLong();
+        assertEquals(1, count("SELECT COUNT(*) FROM APPROVAL_STEP WHERE REQ_ID=? AND APPROVER_EMP_NO=?", id, HEAD));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_ASSIGNMENT WHERE BID_CASE_ID=? AND ACTIVE_YN=1 AND EMP_NO=?", bid, lead2));   // 승인 전에는 그대로
+        assertEquals("APPROVAL", json(getAs("/bidcases/" + bid + "/prep", MEMBER2)).path("viewer").path("assignee_change_mode").asText());
+        // 결재 대기 중에는 같은 팀 즉시형이든 아니든 새 요청이 막힌다
+        MvcResult again = postJson(path, MEMBER2, "{\"remove_emp_nos\":" + arr(lead2) + ",\"reason\":\"다시\"}");
+        assertEquals(text(again), 409, again.getResponse().getStatus());
+        assertEquals(200, decide(HEAD, id, "APPROVE").getResponse().getStatus());
+        assertEquals(0, count("SELECT COUNT(*) FROM BID_ASSIGNMENT WHERE BID_CASE_ID=? AND ACTIVE_YN=1 AND EMP_NO=?", bid, lead2));
+    }
+
+    /** 사용자 12-22: 같은 팀 즉시형도 결과 인원(1~10명)·이미 담당·다른 팀 추가 검사는 그대로다. */
+    @Test
+    public void 같은_팀_즉시_변경도_인원_중복_다른_팀_검사를_지난다() throws Exception {
+        String bid = opened();   // 담당자 = 윤서준(MEMBER2) 한 명
+        String path = "/bidcases/" + bid + "/prep/assignees/change";
+        assertEquals(400, postJson(path, MEMBER2, "{\"remove_emp_nos\":" + arr(MEMBER2) + ",\"reason\":\"혼자 빠짐\"}").getResponse().getStatus());   // 결과 0명
+        assertEquals(200, postJson(path, MEMBER2, "{\"add_emp_nos\":" + arr(MEMBER) + ",\"reason\":\"함께 맡음\"}").getResponse().getStatus());
+        MvcResult dup = postJson(path, MEMBER2, "{\"add_emp_nos\":" + arr(MEMBER) + ",\"reason\":\"다시 추가\"}");
+        assertEquals(text(dup), 400, dup.getResponse().getStatus());   // 이미 담당자
+        assertEquals(2, count("SELECT COUNT(*) FROM BID_ASSIGNMENT WHERE BID_CASE_ID=? AND ACTIVE_YN=1", bid));
+        MvcResult other = postJson(path, MEMBER2, "{\"add_emp_nos\":" + arr("5640327") + ",\"reason\":\"다른 팀\"}");
+        assertEquals(text(other), 400, other.getResponse().getStatus());
+        assertEquals("ASSIGNEE_OTHER_TEAM", code(json(other)));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD='ASSIGNEE_CHANGE' AND OUTCOME='OK'", bid));   // 성공 줄은 1건뿐
     }
 
     /** security 재검토(cb705c6e) 권고 + 12-08: 팀장이 자기 추가 + 전원 해제를 시연 건너뛰기로 해도 이력이 결재 번호·결재자와 남는다(12-11 — 쪽지도 실제 승인과 같다). */
@@ -609,26 +639,38 @@ public class PrepAttachApiTest {
         MvcResult ok = postJson(path, LEAD, "{\"add_emp_nos\":" + arr(LEAD) + ",\"remove_emp_nos\":" + arr(MEMBER2) + ",\"reason\":\"팀장이 직접 맡음\",\"skip_approval\":true}");
         assertEquals(text(ok), 200, ok.getResponse().getStatus());
         JsonNode o = json(ok);
-        assertEquals("AUTO", o.path("mode").asText());
+        assertEquals("DIRECT", o.path("mode").asText());   // 12-22 — 같은 팀이면 skip 값을 무시하고 바로 반영
         assertEquals(1, o.path("assignee_count").asInt());
         assertTrue(o.path("can_view").asBoolean());
-        long id = o.path("req_id").asLong();
-        assertEquals(1, count("SELECT COUNT(*) FROM APPROVAL_STEP WHERE REQ_ID=? AND ACTED_BY=?", id, HEAD));
-        assertEquals(1, count("SELECT COUNT(*) FROM APPROVAL_REQUEST WHERE REQ_ID=? AND STATUS='APPROVED'", id));
+        assertEquals(0, o.path("req_id").asLong());
         assertEquals(1, o.path("added_count").asInt());
         assertEquals(1, o.path("removed_count").asInt());
+        assertEquals(0, count("SELECT COUNT(*) FROM APPROVAL_REQUEST WHERE REQ_TYPE='ASSIGNEE_CHANGE' AND REQUESTER_EMP_NO=?", LEAD));
         assertEquals(1, count("SELECT COUNT(*) FROM BID_ASSIGNMENT WHERE BID_CASE_ID=? AND ACTIVE_YN=1", bid));
         assertEquals(1, count("SELECT COUNT(*) FROM BID_ASSIGNMENT WHERE BID_CASE_ID=? AND ACTIVE_YN=1 AND EMP_NO=?", bid, LEAD));
-        assertEquals(1, count("SELECT COUNT(*) FROM BID_ASSIGN_LOG WHERE BID_CASE_ID=? AND ACTION_CD='RELEASE' AND TARGET_EMP_NO=? AND REQ_ID=? AND ACTOR_EMP_NO=? AND EMP_VERIFIED=0", bid, MEMBER2, id, HEAD));
-        assertEquals(1, count("SELECT COUNT(*) FROM BID_ASSIGN_LOG WHERE BID_CASE_ID=? AND ACTION_CD='ADD' AND TARGET_EMP_NO=? AND REQ_ID=? AND ACTOR_EMP_NO=? AND EMP_VERIFIED=0", bid, LEAD, id, HEAD));
-        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD='ASSIGNEE_CHANGE' AND OUTCOME='OK' AND TASK_CD='DEMO_SKIP'", bid));
-        // 12-11 사용자 — 건너뛰기도 실제 승인과 같다: 들어온 LEAD·빠진 MEMBER2 에게 1통씩(보낸 사람 = 대신 처리된 HEAD), 결재자 본인 제외, 요청자 결재결과(시연 표시)
-        assertEquals(notes0 + 2, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림'"));
-        assertEquals(1, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림' AND RECIPIENT=? AND CONTENT LIKE '[담당자 지정]%' AND SENDER=(SELECT NAME FROM USERS WHERE EMP_NO=?)", LEAD, HEAD));
-        assertEquals(1, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림' AND RECIPIENT=? AND CONTENT LIKE '[담당자 지정]%(시연 자동 승인)'", LEAD));   // NEXT 172 P1 — 시연 표시
-        assertEquals(1, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림' AND RECIPIENT=? AND CONTENT LIKE '[담당자 해제]%'", MEMBER2));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_ASSIGN_LOG WHERE BID_CASE_ID=? AND ACTION_CD='RELEASE' AND TARGET_EMP_NO=? AND REQ_ID IS NULL AND ACTOR_EMP_NO=?", bid, MEMBER2, LEAD));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_ASSIGN_LOG WHERE BID_CASE_ID=? AND ACTION_CD='ADD' AND TARGET_EMP_NO=? AND REQ_ID IS NULL AND ACTOR_EMP_NO=?", bid, LEAD, LEAD));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD='ASSIGNEE_CHANGE' AND OUTCOME='OK' AND TASK_CD='DIRECT_TEAM'", bid));
+        // 쪽지: 빠진 MEMBER2 에게만 1통(요청자 LEAD 는 자기 팀장이자 요청자라 제외), 영업부장에게는 없다
+        assertEquals(notes0 + 1, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림'"));
+        assertEquals(1, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림' AND RECIPIENT=? AND CONTENT LIKE '[담당자 변경]%'", MEMBER2));
         assertEquals(head0, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림' AND RECIPIENT=?", HEAD));
-        assertEquals(1, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='결재결과' AND RECIPIENT=? AND CONTENT LIKE '%[시연 자동 승인]%' AND SENDER=(SELECT NAME FROM USERS WHERE EMP_NO=?)", LEAD, HEAD));
+    }
+
+    /** 사용자 12-22: 같은 팀에 결재 대기 중인 옛 담당자 변경이 있으면 즉시형도 409 이고 담당은 그대로(같은 건 두 요청 방지). */
+    @Test
+    public void 결재_대기_중인_변경이_있으면_같은_팀_즉시_변경도_409다() throws Exception {
+        String lead2 = "5640327";
+        String bid = opened();
+        String path = "/bidcases/" + bid + "/prep/assignees/change";
+        jdbc.update("INSERT INTO BID_ASSIGNMENT (BID_CASE_ID, EMP_NO, ACTIVE_YN, ASSIGNED_BY, ASSIGNED_AT) VALUES (?,?,1,?,?)", bid, lead2, LEAD, Times.nowIso());
+        flushCache();
+        assertEquals(200, postJson(path, MEMBER2, "{\"remove_emp_nos\":" + arr(lead2) + ",\"reason\":\"결재 요청\"}").getResponse().getStatus());   // 결재형 PENDING 1건
+        jdbc.update("UPDATE BID_ASSIGNMENT SET ACTIVE_YN=0 WHERE BID_CASE_ID=? AND EMP_NO=?", bid, lead2);   // 담당을 다시 한 팀으로 돌려 즉시형 판정이 서게 한다
+        flushCache();
+        MvcResult r = postJson(path, MEMBER2, "{\"add_emp_nos\":" + arr(MEMBER) + ",\"reason\":\"함께 맡음\"}");
+        assertEquals(text(r), 409, r.getResponse().getStatus());
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_ASSIGNMENT WHERE BID_CASE_ID=? AND ACTIVE_YN=1", bid));
     }
 
     /** security 재검토(cb705c6e) 권고 + 사용자 11-27: 다른 팀 영업팀장(11부부장 5640327, 이 건 담당자의 결재선 밖)의 자기 추가는 404(열람부터 없다, canSee 가 403 보다 먼저)이고 담당은 그대로. */

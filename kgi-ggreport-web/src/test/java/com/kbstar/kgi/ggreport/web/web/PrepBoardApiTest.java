@@ -1437,8 +1437,7 @@ public class PrepBoardApiTest {
         MvcResult ok = postJson("/bidcases/" + bid + "/prep/assignees/change", MEMBER2,
                 "{\"add_emp_nos\":[\"" + MEMBER + "\"],\"reason\":\"함께 맡음\"}");
         assertEquals(ok.getResponse().getContentAsString(), 200, ok.getResponse().getStatus());
-        long rid = new com.fasterxml.jackson.databind.ObjectMapper().readTree(ok.getResponse().getContentAsString()).path("req_id").asLong();
-        assertEquals(200, postJson("/approval-requests/" + rid + "/decide", LEAD, "{\"decision\":\"APPROVE\",\"comment\":null}").getResponse().getStatus());   // 12-08 — 팀장 결재 뒤 반영
+        assertEquals("DIRECT", new com.fasterxml.jackson.databind.ObjectMapper().readTree(ok.getResponse().getContentAsString()).path("mode").asText());   // 12-22 — 같은 팀이라 결재 없이 바로 반영
         assertEquals(200, mockMvc.perform(get("/bidcases/" + bid + "/prep").header("X-Emp-No", MEMBER)).andReturn().getResponse().getStatus());
         JsonNode r = row(body(MEMBER, null), bid);
         assertNotNull(r);

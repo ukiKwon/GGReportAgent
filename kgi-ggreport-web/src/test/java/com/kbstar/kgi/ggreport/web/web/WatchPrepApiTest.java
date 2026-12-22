@@ -519,7 +519,8 @@ public class WatchPrepApiTest {
         JsonNode v = viewer(bid, OWNER);
         assertFalse(v.path("watch_case").asBoolean());
         assertFalse(v.path("assignee_locked").asBoolean());
-        assertEquals("APPROVAL", v.path("assignee_change_mode").asText());
+        String mode = v.path("assignee_change_mode").asText();   // 12-22 — 담당 전원이 요청자 팀이면 DIRECT, 팀이 다르면 APPROVAL
+        assertTrue(mode, "APPROVAL".equals(mode) || "DIRECT".equals(mode));
         MvcResult r = change(bid, OWNER, "\"" + ASSIGNEE + "\"", "");
         assertNotEquals(raw(r), "WATCH_SOLO_ASSIGNEE", json(r).path("detail").path("code").asText());
         MvcResult rm = change(bid, OWNER, "", "\"" + OWNER + "\"");

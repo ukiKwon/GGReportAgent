@@ -1480,12 +1480,28 @@ public class PrepService {
         if (WatchGate.isGoal(p)) {
             throw coded(409, "USE_ASSIGNEE_APPROVAL", "목표 건의 담당자 변경은 팀장 결재로 합니다. 화면을 새로 고친 뒤 다시 하세요.");
         }
+        return directBody(p, me, actor, bidCaseId, in, ui, false);
+    }
+
+    /** 사용자 12-22 — 목표 건 같은 팀 즉시 변경. 판정은 호출자(ApprovalRequestService)가 잠금 뒤에 했다. 관문은 다시 지난다(재진입 잠금). */
+    @Transactional
+    public Map<String, Object> changeAssigneesGoalTeam(SysUser me, Actor actor, String bidCaseId, PrepIn.AssigneeChange in, BoardUiIds.Ui ui) {
+        BidPrep p = lockForAssigneeChange(me, bidCaseId);
+        if (!WatchGate.isGoal(p)) {
+            throw stateChanged();
+        }
+        return directBody(p, me, actor, bidCaseId, in, ui, true);
+    }
+
+    private Map<String, Object> directBody(BidPrep p, SysUser me, Actor actor, String bidCaseId, PrepIn.AssigneeChange in, BoardUiIds.Ui ui, boolean goalTeam) {
         String before = p.getStateCd();
         String reason = BoardMaterialService.checkedText(in == null ? null : in.getReason(), 200, "변경 사유", true);
         if (!Pii.scan(reason).isEmpty()) {
             throw new ApiException(422, "사유에 개인정보로 보이는 값이 있습니다. 지우고 다시 입력하세요.");   // 검출값은 싣지 않는다
         }
-        requireWatchSoloChange(p, in);   // 12-11 ②③ — 쓰기 전 400(여기는 관심 건만 온다: 위에서 목표 건을 409 로 돌려보냄)
+        if (!goalTeam) {
+            requireWatchSoloChange(p, in);   // 12-11 ②③ — 쓰기 전 400(관심 건만: 목표 건 같은 팀 즉시형에는 부르지 않는다)
+        }
         Map<String, List<String>> r = assignments.changeDirect(bidCaseId, in == null ? null : in.getAddEmpNos(),
                 in == null ? null : in.getRemoveEmpNos(), reason, me, actor, ui);
         List<String> added = r.get("added");
@@ -1495,6 +1511,12 @@ public class PrepService {
         to.addAll(added);
         to.addAll(removed);
         to.addAll(remaining);
+        if (goalTeam) {   // 결재를 없앤 대신 이 팀 영업팀장도 안다(12-22)
+            Set<String> team = assignments.salesTeamEmpNos(me);
+            if (team != null) {
+                to.addAll(assignments.activeLeadsOf(team));
+            }
+        }
         to.remove(me.getEmpNo());
         String inst = mapper.selectInstitutionNameByBid(bidCaseId);
         String body = "[담당자 변경] " + me.getName() + "님이 '" + (inst == null ? "" : inst) + "' 담당자를 바꿨습니다(추가 "
@@ -1510,7 +1532,7 @@ public class PrepService {
         out.put("assignee_count", remaining.size());
         out.put("notified_count", to.size());
         out.put("can_view", canViewPrep(me, bidCaseId));   // 스스로 빠졌거나 담당이 모두 다른 팀이 되면 상세는 더 못 본다(11-27)
-        audit.record(bidCaseId, "ASSIGNEE_CHANGE", "OK", before, null, actor, ui);   // 같은 트랜잭션 — 감사 줄이 실패하면 변경 전체가 되돌아간다
+        audit.record(bidCaseId, "ASSIGNEE_CHANGE", "OK", before, goalTeam ? "DIRECT_TEAM" : null, actor, ui);   // 같은 트랜잭션 — 감사 줄이 실패하면 변경 전체가 되돌아간다
         return out;
     }
 
@@ -2551,8 +2573,9 @@ public class PrepService {
         viewer.put("assignee_locked", !goal);                               // true = 시작은 주인 혼자, 담당자 변경은 '주인 다시 넣기·다른 담당 빼기'만
         viewer.put("can_owner_rejoin", !goal && watchOwner && !assignee && ABORTABLE.contains(p.getStateCd()));   // 12-11 이전에 시작돼 주인이 담당이 아닌 건 — [내가 다시 맡기]
         viewer.put("can_upload", assignee && taskState);   // 첨부 올리기(71) — 활성 담당자, 과제 행이 있는 상태
-        viewer.put("assignee_change_mode", goal ? "APPROVAL" : "DIRECT");                         // 12-08 — 목표 건 담당자 변경은 팀장 결재, 관심 건은 즉시
-        viewer.put("assignee_change_skip_available", goal && targetSettings.isApprovalSkip());    // 시연 '결재 건너뛰기' 체크 상자를 보일지
+        boolean teamDirect = goal && assignments.teamDirect(me, bid);                              // 12-22 — 목표 건도 같은 팀이면 결재 없이 바로
+        viewer.put("assignee_change_mode", goal && !teamDirect ? "APPROVAL" : "DIRECT");          // 12-08 — 목표 건 다른 팀 섞임·팀 불명은 팀장 결재, 관심 건·같은 팀은 즉시
+        viewer.put("assignee_change_skip_available", goal && !teamDirect && targetSettings.isApprovalSkip());    // 시연 '결재 건너뛰기' 체크 상자를 보일지
         viewer.put("assignee_change_pending_req_id", goal ? pendingAssigneeChange(bid) : null);   // 진행 중 담당자 변경 결재 번호(없으면 null)
         m.put("viewer", viewer);
         m.put("lost_finish", lostFinish.view(bid, goal && assignee && PrepBoardService.CHECK_STATES.contains(p.getStateCd())));   // 12-13 {finished, finished_on, by_name, can_finish}

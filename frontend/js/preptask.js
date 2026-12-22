@@ -186,7 +186,7 @@
     sumNone: '적은 내용 없음',
     sumOff: '빠짐',
     changeAssignee: '담당자 변경…',
-    changeAssigneeNoteApproval: '담당자 변경은 팀장 결재 뒤에 반영됩니다.',   // 목표 건(viewer.assignee_change_mode APPROVAL) — 긴 설명은 화면 설명서
+    changeAssigneeNoteApproval: '이 건은 다른 팀 담당자가 있어 담당자 변경은 팀장 결재 뒤에 반영됩니다.',   // 목표 건(viewer.assignee_change_mode APPROVAL) — 긴 설명은 화면 설명서
     changeAssigneePending: '담당자 변경 결재 대기 중 — 팀장 결재 뒤 반영됩니다.',
     changeAssigneeNoteDirect: '담당자 변경은 바로 반영됩니다.',
     changeAssigneeView: '담당자 변경은 지금 담당자나 영업팀장이 요청합니다.',

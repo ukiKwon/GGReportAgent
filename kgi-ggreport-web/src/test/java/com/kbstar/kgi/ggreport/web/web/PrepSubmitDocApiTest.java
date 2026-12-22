@@ -742,10 +742,13 @@ public class PrepSubmitDocApiTest {
         assertEquals(0, count("SELECT CHECKED_YN FROM BID_PREP_DOC_ITEM WHERE ITEM_ID=?", id));
     }
 
-    /** 12-08 — 담당자 변경은 팀장 결재. 요청하고 영업팀장이 승인한다. */
+    /** 12-08 — 담당자 변경은 팀장 결재(12-22 — 같은 팀이면 바로 반영 DIRECT). 결재형이면 영업팀장이 승인한다. */
     private void changeAndApprove(String path, String emp, String body) throws Exception {
         MvcResult r = postJson(path, emp, body);
         assertEquals(text(r), 200, r.getResponse().getStatus());
+        if (!"APPROVAL".equals(json(r).path("mode").asText())) {
+            return;
+        }
         MvcResult d = postJson("/approval-requests/" + json(r).path("req_id").asLong() + "/decide", LEAD, "{\"decision\":\"APPROVE\",\"comment\":null}");
         assertEquals(text(d), 200, d.getResponse().getStatus());
     }

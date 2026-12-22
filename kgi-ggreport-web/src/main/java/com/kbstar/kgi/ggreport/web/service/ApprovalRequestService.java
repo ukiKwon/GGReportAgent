@@ -411,8 +411,10 @@ public class ApprovalRequestService {
      * 목표 건 = 기존 담당자 변경 결재(ASSIGNEE_CHANGE, 결재선 그대로: 팀원 → 그 팀 영업팀장, 영업팀장이 관련되면 영업부장) + skip_approval·시연 스위치면
      * 같은 트랜잭션 자동 승인(처리자·반영 행위자 = 결재자, EMP_VERIFIED=0 — 12-07 규칙, 쪽지는 실제 승인과 같다(12-11)). 관심 건(♥) = 결재를 올리지 않는다(140 C2 D3) →
      * 11-25 즉시 변경(skip 이면 400 APPROVAL_SKIP_NOT_NEEDED). 처음 지정(사전준비 시작·개설)은 이 경로가 아니다(담당이 없으면 409 NOT_ASSIGNED).
+     * 사용자 12-22 — 목표 건도 요청자 팀 안에 지금 담당·더할 사람 전원이 있으면(같은 팀) 결재 없이 바로 반영하고 쪽지로 알린다(응답 mode DIRECT,
+     * skip 은 무시, 감사 TASK_CD DIRECT_TEAM). 다른 팀 담당이 섞였거나 팀을 정할 수 없으면 종전 결재형.
      * 순서: skip 스위치 403 → 관문(403·404·409) → 사유 400·422 → planChange(400·409) → 요청·결재선 행. 성공 감사 = BID_PREP_ACT ASSIGNEE_CHANGE OK
-     * (TASK_CD APPROVAL_REQ | DEMO_SKIP, 행위자 = 누른 사람)를 같은 트랜잭션에서. 실패 줄은 PrepController.
+     * (TASK_CD APPROVAL_REQ | DEMO_SKIP | DIRECT_TEAM, 행위자 = 누른 사람)를 같은 트랜잭션에서. 실패 줄은 PrepController.
      */
     @Transactional
     public Map<String, Object> submitPrepAssigneeChange(SysUser me, Actor actor, String bidCaseId, PrepIn.AssigneeChange in, BoardUiIds.Ui ui) {
@@ -427,6 +429,11 @@ public class ApprovalRequestService {
                 throw ApiException.withDetail(400, d);
             }
             return prep.changeAssignees(me, actor, bidCaseId, in, ui);
+        }
+        // 사용자 12-22 — 같은 팀(요청자 팀 안에 지금 담당·더할 사람 전원)이면 결재 없이 바로 반영 + 쪽지. skip 은 무시(스위치 403 은 위에서 이미 봤다).
+        submits.lockCase(bidCaseId);   // 결재형(assigneeChangeDraft)과 같은 잠금 순서 — 이미 잠근 호출자는 재진입
+        if (assignments.teamDirectScope(me, bidCaseId, in == null ? null : in.getAddEmpNos()) != null) {
+            return prep.changeAssigneesGoalTeam(me, actor, bidCaseId, in, ui);
         }
         ApprovalIn.AssigneeChange a = new ApprovalIn.AssigneeChange();
         a.setBidCaseId(bidCaseId);

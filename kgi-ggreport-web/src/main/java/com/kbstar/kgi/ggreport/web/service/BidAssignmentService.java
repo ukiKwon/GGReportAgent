@@ -1238,6 +1238,44 @@ public class BidAssignmentService {
         return OrgScope.team(me, org.ctx());   // 꺼짐 = 결재선 구조(legacyTeam), 켜짐 = 같은 영업 팀 단위
     }
 
+    /**
+     * 사용자 12-22 — 목표 건 담당자 변경을 결재 없이 바로 하는 '같은 팀' 판정. 요청자 팀(OrgScope.team: 꺼짐=결재선 구조, 켜짐=같은 영업 팀 단위)을
+     * 정할 수 있고 지금 활성 담당 전원·더할 사람 전원이 그 안이면 그 팀, 아니면 null(→ 결재형). 뺄 사람은 planChange 가 '지금 담당'으로 막는다.
+     * 쓰기 없음, 넓히지 않음. 사번 형식 오류는 여기서 판정하지 않고(null) 결재형 경로의 기존 400 에 맡긴다.
+     */
+    Set<String> teamDirectScope(SysUser me, String bidCaseId, List<String> addIn) {
+        Set<String> t = me == null ? null : salesTeamEmpNos(me);
+        if (t == null || !t.contains(me.getEmpNo())) {
+            return null;
+        }
+        List<String> cur = activeEmpNos(bidCaseId);
+        if (cur.isEmpty() || !t.containsAll(cur)) {
+            return null;
+        }
+        try {
+            return t.containsAll(normalize(addIn)) ? t : null;
+        } catch (ApiException e) {
+            return null;
+        }
+    }
+
+    /** viewer 용 — 더할 사람은 후보(=내 팀)에서만 고르므로 담당 전원 기준으로 미리 정해진다. */
+    boolean teamDirect(SysUser me, String bidCaseId) {
+        return teamDirectScope(me, bidCaseId, null) != null;
+    }
+
+    /** 그 팀의 활성 영업팀장 사번(쪽지용 — 응답에 싣지 않음). */
+    List<String> activeLeadsOf(Set<String> team) {
+        List<String> out = new ArrayList<>();
+        for (String e : team) {
+            SysUser u = users.selectByEmpNo(e);
+            if (u != null && ApproverRules.active(u) && LEAD_ROLE.equals(roleOf(u))) {
+                out.add(e);
+            }
+        }
+        return out;
+    }
+
     /** 꺼짐(ENFORCE 0)의 옛 팀 판정 — 결재선 구조. OrgScope.team 이 꺼짐일 때 부른다. 사람 목록을 한 번 읽고 여러 사람의 팀을 셀 때도 쓴다. */
     static Set<String> legacyTeam(SysUser me, List<SysUser> all, Map<String, SysUser> byEmp) {
         String r = roleOf(me);

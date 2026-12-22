@@ -1217,7 +1217,7 @@ test('담당자 지정: 끝난 뒤 이 화면에서 [담당자 변경…](여러
   assert.strictEqual(prep.T.okChangeReq({ mode: 'AUTO' }), '담당자를 바꿨습니다.');
   const apprBody = prep.modalBodyHtml({ kind: 'open', change: true, approval: true, cur: ['1'], sel: ['1'], reason: '', candState: 'ok', cands: [] }, {});
   assert.ok(apprBody.indexOf(prep.T.changeNoteApproval) > 0 && apprBody.indexOf(prep.T.changeNote) < 0);
-  assert.ok(apprBody.indexOf('팀장 결재가 필요합니다') > 0);
+  assert.ok(apprBody.indexOf('다른 팀 담당자가 있거나 팀을 정할 수 없어 팀장 결재 뒤 반영되고') > 0);
   assert.ok(pt.T.changeAssigneeNoteApproval.indexOf('결재') > 0 && pt.T.changeAssigneeNoteApproval.indexOf('승인') < 0);
   assert.ok(pt.T.changeAssigneeNoteDirect.indexOf('바로 반영') > 0 && pt.T.changeAssigneeNoteDirect.indexOf('결재') < 0);
   // 분기: 목표 건(APPROVAL)은 결재 문구, 그 밖은 즉시 문구 — 옛 긴 설명은 화면에서 뺐다
@@ -1226,6 +1226,13 @@ test('담당자 지정: 끝난 뒤 이 화면에서 [담당자 변경…](여러
   assert.ok(PT_SRC.indexOf('changeAssigneeNote:') < 0 && PT_SRC.indexOf('T.changeAssigneeNote ') < 0);
   assert.ok(/if \(m\.direct && !m\.change && !m\.sel\.length\) \{ const me = myEmp\(\);/.test(PREP_SRC));
   assert.ok(/team: N\.TEAM_ID/.test(PREP_SRC) && /board: N\.DASH_ID/.test(PREP_SRC));
+});
+
+test('목표 건 담당자 변경: viewer.assignee_change_mode DIRECT 이면 바로 반영 안내와 [담당자 변경…] 단추', function () {
+  const v = view('IN_PROGRESS', { viewer: { is_assignee: true, assignee_change_mode: 'DIRECT', watch_case: false } });
+  const b = pt.bodyHtml(model(v, 0));
+  assert.ok(b.indexOf('담당자 변경은 바로 반영됩니다.') > 0 && b.indexOf(pt.T.changeAssigneeNoteApproval) < 0);
+  assert.ok(/data-act="assignee-change">담당자 변경…</.test(b));
 });
 
 // ── 11-25 추가: 3단계 펼침형 ──
