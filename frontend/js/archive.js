@@ -722,6 +722,99 @@
       ai_estimate_inputs: add.ai_estimate_inputs === true, interpretation: null, notice: null, message: null, fallback_cd: null });
     return '<div class="ar-ai">' + archive.answerHtml(Object.assign({}, r, { answer: a, counts: null }), openRid || '', true) + '</div>';
   };
+
+  // ── 3단 답(2026-12-22 사용자: 1. 요약 내용 / 2. 상세 내용 / 3. 출처, 출처는 항상 마지막 문단) ──────────────
+  // 요약 규칙문 한 줄 — 서버 글이 아니라 citations(종류·날짜)·counts 로 화면이 짓는다. AI 요약이 아직 없을 때·AI 가 꺼졌을 때 쓴다.
+  archive.summaryRuleText = function (resp) {
+    const r = resp || {};
+    const cites = (Array.isArray(r.citations) ? r.citations : []).filter(function (c) { return c && typeof c === 'object'; });
+    const shown = r.counts && Number(r.counts.shown) > 0 ? Number(r.counts.shown) : cites.length;
+    const kinds = [];
+    const insts = [];
+    let from = '';
+    let to = '';
+    cites.forEach(function (c) {
+      const k = archive.kindLabel(c.kind);
+      if (kinds.indexOf(k) < 0) kinds.push(k);
+      const n = str(c.institution_name).trim();
+      if (n && insts.indexOf(n) < 0) insts.push(n);
+      const d = str(c.date).slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(d)) { if (!from || d < from) from = d; if (!to || d > to) to = d; }
+    });
+    const who = insts.length === 1 ? insts[0] + ' ' : '';   // 기관이 여럿이면 기관 이름은 생략
+    const what = kinds.length ? kinds.join('·') + ' ' : '기록 ';
+    const range = from ? '(' + (from === to ? from : from + ' ~ ' + to) + ')' : '';
+    return shown > 0 ? who + what + shown + '건을 찾았습니다' + range + '.' : '기록에서 찾은 내용입니다.';
+  };
+  // 3. 출처 — 한 문단. cite_id 기준 중복 제거(crChips), 칩은 단추(data-rid)라 눌러 오른쪽 패널을 연다. 출처가 없어도 제목과 한 줄은 둔다.
+  archive.sourcesHtml = function (ids, byId, queryId, openRid, withInst) {
+    const chips = crChips(ids, byId || {}, queryId, openRid || '', !!withInst, false);
+    return '<h4 class="ar-s3h">3. 출처</h4>' +
+      (chips ? '<p class="ar-chips ar-s3src">' + chips + '</p>' : '<p class="ar-nf ar-s3src">연결된 출처가 없습니다.</p>');
+  };
+  // 한 턴의 답 — 일반 답(EXTRACT·LLM, 문장 1개 이상)은 3단, 변경 이유 답은 기존 절 + 끝에 3. 출처,
+  // 되물음·이력 없음·문장 0개(못 찾음)는 기존 출력 그대로. ctx = { openRid, noPick, aiAdd, aiSum, aiPendingMs(대기 중이면 경과 ms, 아니면 null) }.
+  archive.answerHtml3 = function (resp, ctx) {
+    const r = resp || {};
+    const a = r.answer || {};
+    const c = ctx || {};
+    const openRid = c.openRid || '';
+    const pend = typeof c.aiPendingMs === 'number' ? c.aiPendingMs : null;
+    const legacy = function () {
+      return (c.aiAdd ? archive.aiAddHtml(r, c.aiAdd, openRid) : '') +
+        archive.aiTurnAnswerHtml({ resp: r, aiSum: c.aiSum || null, aiPending: pend !== null, aiAt: pend !== null ? Date.now() - pend : 0 }, openRid, !!c.noPick);
+    };
+    const byId = Object.create(null);
+    (Array.isArray(r.citations) ? r.citations : []).forEach(function (x) { if (x && x.cite_id != null) byId[String(x.cite_id)] = x; });
+    const withInst = archive.chipsWithInst(r);
+    if (a.mode === 'CLARIFY' || a.mode === 'NO_HISTORY') return legacy();
+    if (isChangeReason(a)) {
+      const ids = crCiteIds(a).concat(c.aiSum && Array.isArray(c.aiSum.cite_ids) ? c.aiSum.cite_ids : []);
+      return '<div class="ar-s3 ar-s3cr">' + legacy() + archive.sourcesHtml(ids, byId, r.query_id, openRid, withInst) + '</div>';
+    }
+    const sents = Array.isArray(a.sentences) ? a.sentences : [];
+    if (!sents.length) return legacy();
+
+    const addSents = c.aiAdd && Array.isArray(c.aiAdd.sentences) && c.aiAdd.sentences.length ? c.aiAdd.sentences : null;
+    const syncLlm = a.mode === 'LLM' && !addSents;
+    const aiSents = addSents || (syncLlm ? sents : null);
+    const idsOf = function (list, into) {
+      list.forEach(function (s) { (Array.isArray(s && s.cite_ids) ? s.cite_ids : []).forEach(function (id) { into.push(id); }); });
+      return into;
+    };
+    // 1. 요약
+    let sum;
+    if (aiSents) {
+      const tagResp = Object.assign({}, r, { answer: Object.assign({}, a, { mode: 'LLM', format: null, sections: null, sentences: aiSents, interpretation: null,
+        model: addSents ? str(c.aiAdd.model) : a.model, ai_estimate_inputs: addSents ? c.aiAdd.ai_estimate_inputs === true : a.ai_estimate_inputs }) });
+      sum = modeTagHtml(tagResp) + aiSents.map(function (s) { return '<p class="ar-sent">' + sentenceHtml(s) + '</p>'; }).join('');
+    } else {
+      sum = '<p class="ar-s3b">' + esc(archive.summaryRuleText(r)) + '</p>';
+    }
+    const cnt = archive.countsText(r);
+    sum += (cnt ? '<p class="ar-cnt">' + esc(cnt) + '</p>' : '') + (!aiSents && pend !== null ? archive.aiPendingHtml(pend) : '') +
+      noticeHtml(r).replace('class="ar-nt"', 'class="ar-nt ar-nts"');   // 알림은 요약 맨 아래 작은 줄
+    // 2. 상세 — 해석 줄은 상세 머리. 문장 끝 칩은 두지 않는다(출처는 3 에 모은다).
+    let head;
+    if (a.mode === 'LLM') {
+      const rd = interpOf(r);
+      head = rd ? '<p class="ar-mh"><span class="ar-rd">' + esc(rd) + '</span></p>' : '';
+    } else {
+      head = modeTagHtml(r);
+    }
+    let body;
+    if (syncLlm) {   // 문장이 AI 요약이라 요약에 들어갔다 — 상세는 근거 기록의 발췌
+      body = Object.keys(byId).map(function (k) { return byId[k]; }).filter(function (x) { return str(x.snippet).trim(); }).map(function (x) {
+        return '<p class="ar-sent"><b>' + esc(archive.kindLabel(x.kind) + ' · ' + str(x.date)) + '</b> ' + esc(x.snippet) + '</p>';
+      }).join('');
+    } else {
+      body = sents.map(function (s) { return '<p class="ar-sent">' + sentenceHtml(s) + '</p>'; }).join('');
+    }
+    const ids = idsOf(sents, []);
+    if (addSents) idsOf(addSents, ids);
+    return '<div class="ar-s3"><h4 class="ar-s3h">1. 요약 내용</h4>' + sum + '<h4 class="ar-s3h">2. 상세 내용</h4>' + head + body +
+      archive.sourcesHtml(ids, byId, r.query_id, openRid, withInst) + '</div>';
+  };
   let aiSeq = 0, aiPollTimer = 0, aiTickTimer = 0;
   // 폴링·대기 줄을 모두 거둔다(새 질문·새 대화·질문 기록 열기·화면 이동·계정 전환·끝났을 때). 늦게 온 응답은 aiSeq 로 버려진다.
   function stopAi() {
@@ -869,7 +962,8 @@
     const lastIdx = S.turns.length - 1;
     log.innerHTML = S.turns.map(function (t, i) {
       return '<div class="ar-q">' + esc(t.q) + '</div>' + (t.resp ? archive.followNoteHtml(t.resp) + archive.intentHtml(t.resp.intent, archive.inheritedDims(t.resp), !!(t.resp.answer && t.resp.answer.mode === 'CLARIFY')) : '') +
-        (t.resp ? '<div class="ar-a">' + (t.aiAdd ? archive.aiAddHtml(t.resp, t.aiAdd, S.rid) : '') + archive.aiTurnAnswerHtml(t, S.rid, i !== lastIdx || !!t.reopened) + '</div>' : '<div class="ar-a ar-wait" aria-busy="true">' + esc(archive.waitText(Date.now() - (t.at || Date.now()), S.aiOn)) + '</div>');
+        (t.resp ? '<div class="ar-a">' + archive.answerHtml3(t.resp, { openRid: S.rid, noPick: i !== lastIdx || !!t.reopened, aiAdd: t.aiAdd, aiSum: t.aiSum,
+          aiPendingMs: t.aiPending ? Date.now() - (t.aiAt || Date.now()) : null }) + '</div>' : '<div class="ar-a ar-wait" aria-busy="true">' + esc(archive.waitText(Date.now() - (t.at || Date.now()), S.aiOn)) + '</div>');
     }).join('');
     log.scrollTop = log.scrollHeight;
     // 새 답이 길어도 머리가 보이게 마지막 답 칸을 화면 안으로(움직임 줄이기 설정이면 즉시).
