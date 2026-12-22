@@ -12,21 +12,25 @@
   "demo10": [
     {"name": "국민연금공단",         "pack": "nps",    "group": "join", "stage": "P7",  "end": null,         "submitted": false},
     {"name": "한국연구재단",         "pack": "nrf",    "group": "join", "stage": "P7",  "end": null,         "submitted": false},
-    {"name": "한국도로교통공단",     "pack": "koroad", "group": "join", "stage": "P9",  "end": "contracted", "submitted": true, "confirm": "사용자 확정 12-22: P9 협약 완료(순서표 4-5의 P8은 낡은 값)"},
-    {"name": "서울교통공사",         "pack": "smrt",   "group": "join", "stage": "P9",  "end": "contracted", "submitted": true},
-    {"name": "인천교통공사",         "pack": "ictr",   "group": "join", "stage": "P8",  "end": "lost",       "submitted": true},
+    {"name": "한국도로교통공단",     "pack": "koroad", "group": "join", "stage": "P9",  "end": "contracted", "submitted": true, "attach_exempt": true, "confirm": "사용자 확정 12-22: P9 협약 완료(순서표 4-5의 P8은 낡은 값). 제출 결재 뒤 NOTICE 첨부 잠김 — 면제"},
+    {"name": "서울교통공사",         "pack": "smrt",   "group": "join", "stage": "P9",  "end": "contracted", "submitted": true, "attach_exempt": true},
+    {"name": "인천교통공사",         "pack": "ictr",   "group": "join", "stage": "P8",  "end": "lost",       "submitted": true, "attach_exempt": true},
     {"name": "한국부동산원",         "pack": "reb",    "group": "skip", "stage": "P4+P10", "end": "stop",    "submitted": false, "pt_na": true},
     {"name": "해양환경공단",         "pack": "komer",  "group": "skip", "stage": "P4+P10", "end": null,      "submitted": false, "pt_na": true},
     {"name": "한국디자인진흥원",     "pack": "kidp",   "group": "skip", "stage": "P4+P10", "end": null,      "submitted": false, "pt_na": true},
-    {"name": "경기도시장상권진흥원", "pack": "gmr",    "group": "skip", "stage": "P4+P10", "end": null,      "submitted": false, "pt_na": true},
+    {"name": "경기도시장상권진흥원", "db_name": "재단법인경기도시장상권진흥원", "pack": "gmr",   "group": "skip", "stage": "P4+P10", "end": null,      "submitted": false, "pt_na": true},
     {"name": "한국섬진흥원",         "pack": "kidi",   "group": "skip", "stage": "P4+P10", "end": null,      "submitted": false, "pt_na": true}
   ],
+  "goal_extra": [
+    {"name": "사립학교교직원연금공단", "confirm": "12-22 실측: 올해 활성 목표(제출 결재, PT 12-24)가 있어 관심 불가 — 시연 목표로 둠"}
+  ],
   "watch": {
-    "status": "PROVISIONAL",
-    "items": [{"name": "국토연구원"}, {"name": "사립학교교직원연금공단"}, {"name": "근로복지공단본부"}]
+    "status": "FIXED",
+    "items": [{"name": "국토연구원"}, {"name": "근로복지공단본부"}]
   },
   "history": {
-    "status": "PENDING",
+    "status": "UNUSED",
+    "note": "이력 미사용(시연 범위 밖) — 이 PC에 대리 F 담당 끝난 건 0건, 후보 없음",
     "min_count": 10,
     "kinds": ["lost", "stop"],
     "items": []

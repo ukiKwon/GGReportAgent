@@ -103,7 +103,9 @@ py -3 kgi-ggreport-web\tools\demo\bootstrap_demo.py load --user ggreport
 
 변화 0 확인 순서: ① `check --snapshot snap1` → ② `load`가 찍은 명령 실행(시연 PC가 아닌 DB에서만) → ③ `check --snapshot snap2`, 이어서 `load`가 '할 일 0건'인지 확인 → ④ 원래 멱등인 명령(계정 SQL, inst_pack `--execute`, 단계 `--continue`, `--attach-fill`, 보정 SQL)을 한 번 더 → ⑤ `check --snapshot snap3` 후 `diff snap2 snap3`이 '변화 0'.
 
-이력·관심 기관은 반드시 `load`가 찍은 명령(기준 파일의 이름)으로 넣는다 — `auto:N`은 PC마다 다른 기관을 고르므로 쓰지 않는다. 이력 10곳·관심 3곳은 기준 파일에서 아직 `PENDING`·`PROVISIONAL`이라 `check`가 종료 코드 1을 낸다. 확정은 검증이 통과한 DB 한 곳에서 `check --emit-baseline` 출력을 받아 `items`에 옮기고 `status`를 `FIXED`로 바꾼다.
+이력·관심 기관은 반드시 `load`가 찍은 명령(기준 파일의 이름)으로 넣는다 — `auto:N`은 PC마다 다른 기관을 고르므로 쓰지 않는다. 관심 기관은 12-22 실측으로 국토연구원·근로복지공단본부 2곳을 `FIXED`로 확정했다(사립학교교직원연금공단은 올해 활성 목표가 있어 관심 불가 — `goal_extra`의 '시연 목표'로 옮겼고 잔여 R1·R2·R4에서 빠진다). 이력 10곳은 이 PC에 대리 F 담당 끝난 건이 없어 `UNUSED`(이력 미사용, 시연 범위 밖)로 두며 종료 코드에 영향이 없다 — 나중에 쓰려면 `check --emit-baseline` 출력을 `items`에 옮기고 `status`를 `FIXED`로 바꾼다. `PENDING`·`PROVISIONAL`이면 `check`가 종료 코드 1을 낸다.
+
+기준 항목의 선택 키: `db_name`(기준 이름과 DB 기관명이 다를 때 — 경기도시장상권진흥원 → 재단법인경기도시장상권진흥원), `attach_exempt`(제출 결재 뒤 끝난 건은 첨부가 잠겨 NOTICE 요구 면제 — 한국도로교통공단·서울교통공사·인천교통공사).
 
 삭제(`clean --execute`)와 실행(`load --execute`)은 아직 없다. 끝난 옛 건의 삭제는 건 번호를 참조하는 표 전수 조사·첨부 파일 처리·감사 기록 영향 검토 뒤에 만든다.
 

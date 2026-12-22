@@ -55,8 +55,14 @@ def qlist(xs):
     return ",".join(q(x) for x in xs) or "''"
 
 
+def db_name(it):
+    """기준 이름과 DB 기관명이 다르면 db_name 으로 짝짓는다(예: 경기도시장상권진흥원 -> 재단법인경기도시장상권진흥원)."""
+    return it.get("db_name") or it["name"]
+
+
 def all_names(b):
-    names = [it["name"] for it in b.get("demo10") or []]
+    names = [db_name(it) for it in b.get("demo10") or []]
+    names += [it["name"] for it in b.get("goal_extra") or []]
     names += [it["name"] for it in (b.get("watch") or {}).get("items") or []]
     names += [it["name"] for it in (b.get("history") or {}).get("items") or []]
     return names
@@ -65,6 +71,7 @@ def all_names(b):
 def validate_baseline(b) -> list:
     errs, seen = [], {}
     for grp, items in (("demo10", b.get("demo10") or []),
+                       ("goal_extra", b.get("goal_extra") or []),
                        ("watch", (b.get("watch") or {}).get("items") or []),
                        ("history", (b.get("history") or {}).get("items") or [])):
         for it in items:
@@ -74,6 +81,14 @@ def validate_baseline(b) -> list:
             if n in seen:
                 errs.append("%s 이름 중복: %s (%s 와 겹침)" % (grp, n, seen[n]))
             seen[n] = grp
+            dn = it.get("db_name")
+            if dn is not None:
+                if not NAME_RX.fullmatch(dn) or "auto" in dn.lower():
+                    errs.append("%s db_name 형식: %r" % (grp, dn))
+                elif dn != n and dn in seen:
+                    errs.append("%s db_name 중복: %s (%s 와 겹침)" % (grp, dn, seen[dn]))
+                else:
+                    seen[dn] = grp
             if grp == "demo10" and it.get("end") not in END_VALUES:
                 errs.append("demo10 end 값: %s" % n)
             if grp == "history" and it.get("kind") not in HIST_KINDS:
@@ -103,11 +118,11 @@ def load_baseline(path=None):
 
 
 def unfixed_groups(b):
-    """기준이 확정되지 않은 묶음(status 가 PENDING·PROVISIONAL)."""
+    """기준이 확정되지 않은 묶음(status 가 PENDING·PROVISIONAL). FIXED·UNUSED(시연 범위 밖)는 미정이 아님."""
     out = []
     for g in ("watch", "history"):
         st = (b.get(g) or {}).get("status", "FIXED")
-        if st != "FIXED":
+        if st not in ("FIXED", "UNUSED"):
             out.append((g, st))
     return out
 
@@ -282,8 +297,8 @@ def judge_demo10(b, data, used):
     goals = {t["name"] for t in data["tgts"] if t["kind"] == "GOAL"}
     out = []
     for it in b["demo10"]:
-        n = it["name"]
-        r = _res("demo10", n)
+        r = _res("demo10", it["name"])
+        n = db_name(it)      # DB 기관명(기준 이름과 다를 수 있음)
         cands = [c for c in data["cases"] if c["name"] == n and c["origin"] == "GOAL" and c["year"] == year]
         if not cands:
             r["status"] = "없음"
@@ -318,9 +333,29 @@ def judge_demo10(b, data, used):
         if exp_end is None and n not in goals:
             _bad(r, "올해 활성 목표 없음", "stage")
         need_attach = {"NOTICE", "T3"} if it.get("group") == "join" else {"NOTICE"}
+        if it.get("attach_exempt"):      # 제출 결재 뒤 끝난 건은 첨부가 잠겨 올릴 수 없다
+            need_attach = set()
         if not need_attach <= c["attach"]:
             _bad(r, "첨부 빠짐: %s" % ",".join(sorted(need_attach - c["attach"])), "attach")
         r["facts"] = {"end": ek, "submit": c["submit"], "pt": c["pt"], "attach": sorted(c["attach"]), "submit_date": c["submit_date"]}
+        out.append(r)
+    return out
+
+
+def judge_goal_extra(b, data, used):
+    """watch 에서 뺀 '시연 목표' 기관 — 올해 목표·건이 있으면 시연 쪽으로 인정(잔여 R1·R2·R4 에서 제외)."""
+    year = str(b["target_year"])
+    goals = {t["name"] for t in data["tgts"] if t["kind"] == "GOAL"}
+    out = []
+    for it in b.get("goal_extra") or []:
+        n = it["name"]
+        r = _res("goal_extra", n)
+        cands = [c for c in data["cases"] if c["name"] == n and c["origin"] == "GOAL" and c["year"] == year]
+        for c in cands:
+            used.add(c["cid"])
+        if not cands and n not in goals:
+            r["status"] = "없음"
+            r["notes"].append("올해 목표·건이 없음(load 대상 아님 — 화면에서 진행)")
         out.append(r)
     return out
 
@@ -426,7 +461,8 @@ def judge_residual(b, data, used):
     """어느 기준에도 짝지어지지 않은 것."""
     demo = b["accounts"]["demo"]["emp_no"]
     names = set(all_names(b))
-    demo10 = {it["name"] for it in b["demo10"]}
+    demo10 = {db_name(it) for it in b["demo10"]} | {it["name"] for it in b["demo10"]}
+    demo10 |= {it["name"] for it in b.get("goal_extra") or []}
     hist_names = {it["name"] for it in (b.get("history") or {}).get("items") or []}
     watch_names = {it["name"] for it in (b.get("watch") or {}).get("items") or []}
     out = []
@@ -450,13 +486,15 @@ def judge(b, data) -> dict:
     used = set()
     acc = judge_accounts(b, data)
     d10 = judge_demo10(b, data, used)
+    extra = judge_goal_extra(b, data, used)
     watch = judge_watch(b, data, used)
     hist = judge_history(b, data, used)
     fix = judge_fix_dates(b, d10, data)
     nps = judge_nps(b, data)
     mig = judge_migration(data)
-    items = acc + d10 + watch + hist + fix + [nps, mig]
+    items = acc + d10 + extra + watch + hist + fix + [nps, mig]
     return {"items": items, "residual": judge_residual(b, data, used), "pending": unfixed_groups(b),
+            "unused": [(g, "UNUSED") for g in ("watch", "history") if (b.get(g) or {}).get("status") == "UNUSED"],
             "cnt": dict(data["cnt"])}
 
 
@@ -604,6 +642,8 @@ def print_result(res):
         print("%-10s %-24s %-6s %s" % (r["group"], r["name"], r["status"], "; ".join(r["notes"])))
     if res["pending"]:
         print("\n기준 미정: " + ", ".join("%s(%s)" % p for p in res["pending"]) + " — 확정 전이라 종료 코드 1")
+    for g, st in res.get("unused", []):
+        print("\n기준 미사용: %s(%s) — 시연 범위 밖이라 종료 코드에 넣지 않음" % (g, st))
     print("\n시연 밖 잔여 %d건" % len(res["residual"]))
     for r in res["residual"]:
         print("  [%s] %s %s %s" % (r["kind"], r["what"], r["name"], r.get("id", "")))

@@ -65,6 +65,8 @@ class BaselineFile(unittest.TestCase):
         self.assertTrue(errs(lambda b: b["history"]["items"].append({"name": "가나", "kind": "contracted"})))
         self.assertTrue(errs(lambda b: b["demo10"].pop()))
         self.assertTrue(errs(lambda b: b["watch"]["items"].append({"name": "국민연금공단"})))
+        self.assertTrue(errs(lambda b: b["watch"]["items"].append({"name": "사립학교교직원연금공단"})))   # goal_extra 와 겹침
+        self.assertTrue(errs(lambda b: b["demo10"][8].update(db_name="국민'연금")))
 
 
 class Judging(unittest.TestCase):
@@ -117,9 +119,63 @@ class Judging(unittest.TestCase):
         self.assertEqual([r["kind"] for r in res["residual"]], ["R3"])
 
     def test_pending_flags_problem(self):
-        res = bd.judge(BASE, data_with())
+        b = copy.deepcopy(BASE)
+        b["history"]["status"] = "PENDING"
+        res = bd.judge(b, data_with())
         self.assertTrue(res["pending"])
         self.assertTrue(bd.has_problem(res))
+
+    def test_baseline_status_fixed_and_unused(self):
+        self.assertEqual(BASE["watch"]["status"], "FIXED")
+        self.assertEqual(BASE["history"]["status"], "UNUSED")
+        self.assertEqual([i["name"] for i in BASE["watch"]["items"]], ["국토연구원", "근로복지공단본부"])
+        self.assertEqual([i["name"] for i in BASE["goal_extra"]], ["사립학교교직원연금공단"])
+        res = bd.judge(BASE, data_with())
+        self.assertEqual(res["pending"], [])
+        self.assertEqual(res["unused"], [("history", "UNUSED")])
+
+    def test_unused_history_does_not_force_exit_1(self):
+        # 모든 기준이 맞고 잔여 0이면 history 가 UNUSED 여도 문제 없음
+        res = {"items": [{"status": "맞음"}], "residual": [], "pending": bd.unfixed_groups(BASE)}
+        self.assertFalse(bd.has_problem(res))
+        b = copy.deepcopy(BASE)
+        b["history"]["status"] = "PENDING"
+        self.assertEqual(bd.unfixed_groups(b), [("history", "PENDING")])
+
+    def test_db_name_alias_matches_and_not_residual(self):
+        dn = "재단법인경기도시장상권진흥원"
+        self.assertIn(dn, bd.all_names(BASE))
+        self.assertNotIn("경기도시장상권진흥원", bd.all_names(BASE))
+        c = case(dn, "GMR1", pt="NA")
+        t = {"name": dn, "kind": "GOAL", "watch_emp": "", "editor": ""}
+        res = bd.judge(BASE, data_with([c], [t]))
+        r = [x for x in res["items"] if x["group"] == "demo10" and x["name"] == "경기도시장상권진흥원"][0]
+        self.assertEqual(r["status"], "맞음", r["notes"])
+        self.assertFalse([x for x in res["residual"] if x["name"] == dn])
+
+    def test_goal_extra_not_residual(self):
+        n = "사립학교교직원연금공단"
+        c = case(n, "SAKU1")
+        t = {"name": n, "kind": "GOAL", "watch_emp": "", "editor": ""}
+        res = bd.judge(BASE, data_with([c], [t], [n]))
+        g = [x for x in res["items"] if x["group"] == "goal_extra"][0]
+        self.assertEqual(g["status"], "맞음")
+        self.assertFalse([x for x in res["residual"] if x["name"] == n])
+        self.assertFalse([x for x in res["items"] if x["group"] == "watch" and x["name"] == n])
+
+    def test_ended_cases_attach_exempt(self):
+        for name, kw in (("한국도로교통공단", dict(result="WON", ceremony="DONE", submit_date="2026-10-20")),
+                         ("서울교통공사", dict(result="WON", ceremony="DONE", submit_date="2026-07-09")),
+                         ("인천교통공사", dict(result="LOST", submit_date="2026-10-27"))):
+            c = case(name, "E-" + name, submit="DONE", attach=set(), **kw)
+            res = bd.judge(BASE, data_with([c]))
+            r = [x for x in res["items"] if x["group"] == "demo10" and x["name"] == name][0]
+            self.assertNotIn("attach", r["needs"], name)
+            self.assertFalse(any("첨부" in n for n in r["notes"]), (name, r["notes"]))
+        # 면제가 아닌 기관(국민연금공단)은 첨부 빠짐을 계속 잡는다
+        c = case("국민연금공단", attach=set())
+        r = [x for x in bd.judge(BASE, data_with([c]))["items"] if x["group"] == "demo10" and x["name"] == "국민연금공단"][0]
+        self.assertIn("attach", r["needs"])
 
     def test_fix_dates(self):
         c = case("한국도로교통공단", submit="DONE", submit_date="2026-10-01", ceremony="DONE", pt="NA")
