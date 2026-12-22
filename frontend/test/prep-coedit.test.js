@@ -16,8 +16,8 @@ test('coeditOn: coedit===true·유효·최신 판·판 종류일 때만', () => 
   assert.strictEqual(prep.coeditOn(row(), 'FIN_RES'), false);
   assert.strictEqual(prep.coeditOn(row(), 'FIN_DOC', true), false);                  // FEATURE_OFF·503 로 숨김
 });
-test('coeditLabel: 올릴 권한·잠김 아님·확정본 아님이면 함께 고치기, 아니면 보기', () => {
-  assert.strictEqual(prep.coeditLabel(row(), VW), '웹에서 함께 고치기');
+test('coeditLabel: 올릴 권한·잠김 아님·확정본 아님이면 공동 수정하기, 아니면 보기', () => {
+  assert.strictEqual(prep.coeditLabel(row(), VW), '공동 수정하기');
   assert.strictEqual(prep.coeditLabel(row(), { can_upload: false }), '웹에서 보기');
   assert.strictEqual(prep.coeditLabel(row({ confirmed: true }), VW), '웹에서 보기');
   assert.strictEqual(prep.coeditLabel(row(), VW, { locked: true }), '웹에서 보기');

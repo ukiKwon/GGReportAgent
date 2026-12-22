@@ -156,11 +156,11 @@
       const who = name || '다른 담당자';
       return who + '님이 고친 파일을 먼저 올렸습니다. 그래도 내 파일을 올릴까요? ' + who + '님 파일은 [이전 파일 보기]에 남습니다. 두 사람이 고친 내용을 모두 살리려면 Word [검토→비교→결합]으로 합친 파일을 올리세요.';
     },
-    // 웹에서 함께 고치기(OnlyOffice, 12-22)
-    coeditEdit: '웹에서 함께 고치기',
+    // 공동 수정하기(OnlyOffice, 12-22)
+    coeditEdit: '공동 수정하기',
     coeditView: '웹에서 보기',
     coeditClose: '닫기',
-    coeditTitle: function (name, mode) { return (mode === 'edit' ? '웹에서 함께 고치기' : '웹에서 보기') + ': ' + name; },
+    coeditTitle: function (name, mode) { return (mode === 'edit' ? '공동 수정하기' : '웹에서 보기') + ': ' + name; },
     coeditNote: '여럿이 함께 고칠 수 있습니다. 모두 닫고 10초쯤 지나면 고친 파일이 목록에 올라옵니다.',
     coeditViewNote: '보기만 할 수 있습니다. 고치려면 닫고 [고친 파일 올리기]를 쓰세요.',
     coeditSaving: '편집기를 닫았습니다. 같이 연 사람이 모두 닫고 10초쯤 지나면 고친 파일이 목록에 보입니다.',
@@ -757,12 +757,12 @@
       '<h3 id="pp-rev-t">' + esc(T.revHistTitle(name)) + '</h3><div class="modal-scroll tm-m-body">' + body + '<div id="pp-rev-err" class="ap-err" role="alert"></div></div>' +
       '<div class="tm-m-actions"><button type="button" data-act="rev-close" data-first="1">닫기</button></div></div>';
   };
-  // ── 웹에서 함께 고치기(OnlyOffice, 12-22) — 서버: GET …/attachments/{id}/coedit-config → { doc_server_url, mode, attach_id, rev_no, config } ──
+  // ── 공동 수정하기(OnlyOffice, 12-22) — 서버: GET …/attachments/{id}/coedit-config → { doc_server_url, mode, attach_id, rev_no, config } ──
   // 서버는 공동편집이 꺼지면 coedit 키를 안 보내고, 문서 서버가 안 닿으면 false 를 보낸다 — true 일 때만 단추.
   prep.coeditOn = function (row, kind, off) {
     return !!row && row.coedit === true && !!row.valid && prep.revOn(row, kind, off);
   };
-  // 단추 이름 — 고칠 수 있어 보이면 '함께 고치기', 아니면 '보기'(최종 판정은 서버 mode).
+  // 단추 이름 — 고칠 수 있어 보이면 '공동 수정하기', 아니면 '보기'(최종 판정은 서버 mode).
   prep.coeditLabel = function (row, viewer, o) {
     const x = o || {};
     const v = viewer || {};
@@ -3854,7 +3854,7 @@
     onDownload(attachId, r ? str(r.name) : d ? d.name : '', true);
   }
 
-  // ── 웹에서 함께 고치기(OnlyOffice, 12-22) — 전체 화면 덮개(document.body). S.coedit = { id, attach, mode, editor, opener } ──
+  // ── 공동 수정하기(OnlyOffice, 12-22) — 전체 화면 덮개(document.body). S.coedit = { id, attach, mode, editor, opener } ──
   let coeditApiP = null;   // api.js 는 한 번만 불러온다
   let coeditInert = [];    // 덮개가 건 배경 잠금(닫을 때 푼다)
   function loadCoeditApi(src) {
