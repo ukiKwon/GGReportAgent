@@ -153,7 +153,7 @@ public class ArchiveLlmTest {
         ArgumentCaptor<LlmRequest> cap = ArgumentCaptor.forClass(LlmRequest.class);
         verify(client).draft(cap.capture());
         LlmRequest req = cap.getValue();
-        assertEquals(ArchiveLlm.SYSTEM, req.getSystem());
+        assertEquals(ArchiveLlm.SYSTEM_GENERAL, req.getSystem());
         assertEquals(60_000, req.getDeadlineMs());
         String user = req.getPrompt();
         assertTrue(user.contains("<<질문 #"));
@@ -360,6 +360,30 @@ public class ArchiveLlmTest {
         assertEquals(1, cap.getValue().getNumPredict());
         assertEquals(ArchiveLlm.SYSTEM, cap.getValue().getSystem());
         verify(drafts, times(1)).release();
+    }
+
+    @Test
+    public void 금고_약정_조각이_있으면_옛_전체_지시_없으면_일반_지시를_보낸다_233_1c() {
+        respond(out(SENT, "S1"));
+        llm.answer(EMP, Q, EXCLUDED, Collections.singletonList(src("MEMO~a", BODY)));
+        llm.answer("5047192", "금고 약정", Collections.<String>emptyList(), Collections.singletonList(term("2023-03-12")));
+        llm.answer("6666666", Q, EXCLUDED, Arrays.asList(src("MEMO~a", BODY), term("2023-03-12")));
+        ArgumentCaptor<LlmRequest> cap = ArgumentCaptor.forClass(LlmRequest.class);
+        verify(client, times(3)).draft(cap.capture());
+        assertEquals(ArchiveLlm.SYSTEM_GENERAL, cap.getAllValues().get(0).getSystem());
+        assertEquals(ArchiveLlm.SYSTEM, cap.getAllValues().get(1).getSystem());
+        assertEquals("메모와 금고가 섞이면 전체", ArchiveLlm.SYSTEM, cap.getAllValues().get(2).getSystem());
+    }
+
+    @Test
+    public void 일반_지시에는_금고_부록이_없고_1_5항과_출처_번호_항은_같다() {
+        assertFalse(ArchiveLlm.SYSTEM_GENERAL.contains("금고"));
+        assertFalse(ArchiveLlm.SYSTEM_GENERAL.contains("약정"));
+        assertFalse(ArchiveLlm.SYSTEM_GENERAL.contains("(외화)"));
+        assertTrue(ArchiveLlm.SYSTEM_GENERAL.contains("6) 출처 번호·확인일은 문장에 쓰지 않는다"));
+        assertTrue(ArchiveLlm.SYSTEM_GENERAL.length() < ArchiveLlm.SYSTEM.length());
+        String head = ArchiveLlm.SYSTEM_GENERAL.substring(0, ArchiveLlm.SYSTEM_GENERAL.indexOf("6) "));
+        assertTrue(ArchiveLlm.SYSTEM.startsWith(head));
     }
 
     // ── 12-21: UNGROUNDED 원인 보정(질문 기간 연도·선정 결과 되풀이·통화·사유별 수) ─────────

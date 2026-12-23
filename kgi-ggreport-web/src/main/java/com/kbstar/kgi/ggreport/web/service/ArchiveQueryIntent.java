@@ -35,10 +35,10 @@ public class ArchiveQueryIntent {
     /** 저장·이어받기·해석 한 줄이 아는 종류 전부. F_KINDS(121, 40자) 최장 "MEMO,MINUTES,SELECTION,PLAN,ATTEND" = 34자. */
     static final List<String> ALL_KINDS = Collections.unmodifiableList(Arrays.asList("MEMO", "MINUTES", "SELECTION", "PLAN", ATTEND));
     /**
-     * 낱말 '일정'은 단순 포함으로 찾지 않는다(security 12-23) — '일정액·일정한·일정하·일정비·일정 비율·일정 부분·일정 수준·일정 금액·일정 기간·일정 액'은
+     * 낱말 '일정'은 단순 포함으로 찾지 않는다(security 12-23) — '일정액·일정한·일정하·일정비·일정(공백 있든 없든) 비율·부분·수준·금액·기간·액·량·률'은
      * 행사 일정이 아니다. 이런 질문이 ATTEND 로 바뀌면 이력 확인이 빠지기 때문이다.
      */
-    private static final Pattern SCHEDULE_WORD = Pattern.compile("일정(?!액|한|하|비|\\s+(?:비율|부분|수준|금액|기간|액))");
+    private static final Pattern SCHEDULE_WORD = Pattern.compile("일정(?!액|한|하|비|\\s*(?:비율|부분|수준|금액|기간|액|량|률))");
     static final String QUESTION = "QUESTION";
     static final String FILTER = "FILTER";
     static final String NONE = "NONE";

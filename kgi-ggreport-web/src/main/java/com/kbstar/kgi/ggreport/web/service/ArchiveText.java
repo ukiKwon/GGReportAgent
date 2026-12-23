@@ -6,10 +6,12 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -112,6 +114,48 @@ public final class ArchiveText {
             }
         }
         return n;
+    }
+
+    /**
+     * 희귀어 가중(NEXT 233 1d) — 낱말 t 가 든 기록이 df 개(전체 N)면 w = 1 + ln((N+1)/(df+1)). 모두에 든 낱말은 1, 드문 낱말일수록 크다.
+     * 순위의 주 키는 든 낱말 수이고 이 값은 같은 수끼리의 동률 깨기에만 쓴다. lows = 소문자로 만든 기록 본문들.
+     */
+    static Map<String, Double> idfWeights(List<String> tokens, List<String> lows) {
+        Map<String, Double> w = new HashMap<String, Double>();
+        if (tokens == null) {
+            return w;
+        }
+        int n = lows == null ? 0 : lows.size();
+        for (String t : tokens) {
+            if (w.containsKey(t)) {
+                continue;
+            }
+            int df = 0;
+            if (lows != null) {
+                for (String s : lows) {
+                    if (s.contains(t)) {
+                        df++;
+                    }
+                }
+            }
+            w.put(t, Double.valueOf(1.0 + Math.log((n + 1.0) / (df + 1.0))));
+        }
+        return w;
+    }
+
+    /** 본문에 든 낱말의 가중 합(소문자 본문). */
+    static double weightedScore(List<String> tokens, Map<String, Double> w, String lower) {
+        double s = 0;
+        if (tokens == null || lower == null) {
+            return s;
+        }
+        for (String t : tokens) {
+            if (lower.contains(t)) {
+                Double x = w.get(t);
+                s += x == null ? 1.0 : x.doubleValue();
+            }
+        }
+        return s;
     }
 
     /** 첫 일치 위치의 앞 60자·뒤 100자(자르면 '…'). 일치가 없으면 앞 160자. 줄바꿈·연속 공백은 한 칸으로. */

@@ -200,6 +200,7 @@ public class ArchiveSearchService {
         String bank;       // 금고 약정 줄의 은행 이름(AI 답의 은행 이름 대조용, security F-1)
         String free;       // AI 답 검증용 '값 글' — 서버 틀 낱말·기관 이름을 뺀 값만(금고 약정·사업계획). null 이면 본문 전체(메모·회의록)
         int score;
+        double wscore;     // 희귀어 가중 합 — score 가 같을 때만 비교(233 1d)
         String termFrom;   // 금고 약정 시작일(yyyy-MM-dd, 모르면 null)
         String termTo;     // 금고 약정 종료일
         String currency;   // 금고 약정 통화 구분(원화·외화, 모르면 null) — AI 답 머리·검증용
@@ -493,7 +494,7 @@ public class ArchiveSearchService {
             }
             if ("ATTN".equals(r.type)) {   // 지금 권한으로 원 화면 목록을 다시 불러 같은 키(예정일·개정 포함)만 — 바뀐 줄은 숨는다
                 // 예정일이 든 키는 그 해 창(≤366일)으로 — 같은 요청의 attendRuns 캐시로 호출 수가 연도 수 이하가 된다(security 12-23). 날짜 없는 키는 기본 창.
-                String[] w = "0".equals(r.ymd) ? EventSchedules.range(null, null, Times.todayKst())
+                String[] w = "0".equals(r.ymd) ? attendUndatedWindow(Times.todayKst())
                         : new String[]{r.ymd.substring(0, 4) + "-01-01", r.ymd.substring(0, 4) + "-12-31"};
                 String want = r.id();
                 for (Rec x : attendRows(w[0], w[1])) {
@@ -1040,6 +1041,11 @@ public class ArchiveSearchService {
         return out;
     }
 
+    /** 예정일 없는('~0~') 일정을 다시 열 때의 창 — 검색(buildPool)이 질문 기간 없이 쓴 첫 창과 같아야 같은 줄 집합이고, 같은 요청 안 attendRuns 캐시에도 맞는다(security 12-23 후속). */
+    static String[] attendUndatedWindow(String today) {
+        return attendWindows(null, null, today).get(0);   // from·to 가 없으면 항상 창이 1개 이상
+    }
+
     /** 변경 이유 틀은 메모·회의록용 — 일정 조각은 넣지 않는다(ArchiveChangeAnswer 369·515행이 비메모를 '이사회 회의록'으로 이름 붙인다). */
     private static List<Rec> withoutAttend(List<Rec> recs) {
         List<Rec> out = new ArrayList<Rec>();
@@ -1290,11 +1296,18 @@ public class ArchiveSearchService {
         return r;
     }
 
-    private static List<Rec> rank(List<Rec> recs, List<String> toks) {
+    static List<Rec> rank(List<Rec> recs, List<String> toks) {
         List<Rec> out = new ArrayList<Rec>();
+        List<String> lows = new ArrayList<String>(recs.size());
         for (Rec r : recs) {
+            lows.add(r.text == null ? "" : r.text.toLowerCase(java.util.Locale.ROOT));
+        }
+        Map<String, Double> w = ArchiveText.idfWeights(toks, lows);
+        for (int i = 0; i < recs.size(); i++) {
+            Rec r = recs.get(i);
             r.score = ArchiveText.score(toks, r.text);
             if (r.score > 0) {
+                r.wscore = ArchiveText.weightedScore(toks, w, lows.get(i));
                 out.add(r);
             }
         }
@@ -1303,6 +1316,9 @@ public class ArchiveSearchService {
             public int compare(Rec a, Rec b) {
                 if (a.score != b.score) {
                     return b.score - a.score;
+                }
+                if (Math.abs(a.wscore - b.wscore) > 1e-9) {
+                    return a.wscore < b.wscore ? 1 : -1;
                 }
                 String da = a.date == null ? "" : a.date;
                 String db = b.date == null ? "" : b.date;

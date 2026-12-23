@@ -257,4 +257,14 @@ public class ArchiveTextTest {
         assertFalse(ArchiveText.isPredicate(null));
         assertTrue("tokens 는 서술어도 낱말로 둔다(rank_idx 자리 번호 보존)", ArchiveText.tokens("가산금리 바뀌었나").contains("바뀌었나"));
     }
+
+    @Test
+    public void 희귀어_가중은_모두에_든_낱말이_1이고_드문_낱말이_더_크다_233_1d() {
+        List<String> lows = Arrays.asList("금리 한도", "금리 출연금", "금리 가산", "금리 비고");
+        java.util.Map<String, Double> w = ArchiveText.idfWeights(Arrays.asList("금리", "출연금"), lows);
+        assertEquals(1.0, w.get("금리").doubleValue(), 1e-9);
+        assertTrue(w.get("출연금").doubleValue() > 1.5);
+        assertTrue(ArchiveText.weightedScore(Arrays.asList("금리", "출연금"), w, "금리 출연금")
+                > ArchiveText.weightedScore(Arrays.asList("금리", "출연금"), w, "금리 한도"));
+    }
 }

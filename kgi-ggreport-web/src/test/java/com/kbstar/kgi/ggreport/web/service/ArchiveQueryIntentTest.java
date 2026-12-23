@@ -10,6 +10,7 @@ import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -521,5 +522,44 @@ public class ArchiveQueryIntentTest {
         assertTrue(shortFollow);
         List<String> dims = qi.inherit(it, st, Collections.singletonList("가산금리"), shortFollow);
         assertTrue(dims.toString(), dims.contains("institution") && dims.contains("terms"));
+    }
+
+    @Test
+    public void 일정_낱말은_공백_없는_부분_수준_금액_기간_량_률도_참석_종류가_아니다() {
+        for (String w : new String[]{"일정부분", "일정수준", "일정금액", "일정기간", "일정량", "일정률", "일정 량", "일정 률"}) {
+            assertFalse(w, read("서울특별시 노원구 출연금 " + w + " 이상").kinds.contains("ATTEND"));
+        }
+        assertTrue(read("서울특별시 노원구 일정 알려줘").kinds.contains("ATTEND"));
+        assertTrue(read("서울특별시 노원구 일정과 장소").kinds.contains("ATTEND"));
+    }
+
+    @Test
+    public void 예정일_없는_일정_다시_열기_창은_검색의_첫_창과_같다() {
+        String[] w = ArchiveSearchService.attendUndatedWindow("2026-12-23");
+        assertArrayEquals(ArchiveSearchService.attendWindows(null, null, "2026-12-23").get(0), w);
+        assertEquals("2026-04-22", w[0]);
+        assertEquals("2027-04-22", w[1]);
+    }
+
+    @Test
+    public void 순위는_든_낱말_수가_먼저이고_같으면_희귀어가_든_기록이_위다_같은_낱말이면_날짜_내림차순이다_233_1d() {
+        List<ArchiveSearchService.Rec> recs = new java.util.ArrayList<ArchiveSearchService.Rec>();
+        recs.add(rec("a", "2026-01-01", "금리 한도 금리 한도"));      // 흔한 낱말 둘 → 2개
+        recs.add(rec("b", "2026-02-01", "금리 한도"));               // 흔한 낱말 둘 → 2개(날짜가 더 최근)
+        recs.add(rec("c", "2026-03-01", "금리 메모"));               // '금리'만 → 1개(최근)
+        recs.add(rec("d", "2025-01-01", "한도 가산한도만 출연금"));   // '한도'+'출연금' → 2개, 희귀어
+        List<ArchiveSearchService.Rec> r = ArchiveSearchService.rank(recs, Arrays.asList("금리", "한도", "출연금"));
+        assertEquals("d", r.get(0).id);                   // 개수 2 안에서 희귀어 '출연금'이 든 기록이 위
+        assertEquals("b", r.get(1).id);                   // 같은 낱말 집합은 날짜 내림차순 — 예전과 같다
+        assertEquals("a", r.get(2).id);
+        assertEquals("c", r.get(3).id);                   // 개수 1은 개수 2 뒤
+    }
+
+    private static ArchiveSearchService.Rec rec(String id, String date, String text) {
+        ArchiveSearchService.Rec x = new ArchiveSearchService.Rec();
+        x.id = id;
+        x.date = date;
+        x.text = text;
+        return x;
     }
 }
