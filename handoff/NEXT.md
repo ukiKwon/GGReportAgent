@@ -1112,19 +1112,6 @@
 - 자세히: handoff/sessions/2026-12-21_0030_구축요건정의서.md (결정 전부·커밋 목록).
 - 사용자(12-21 07:40): 기관 아카이브 AI는 지금 로컬 Ollama 직접 호출(시연은 이대로)이지만, 본 구축은 '다른 서버로 요청을 보내 답을 받아오는 req/res 방식'으로 바꾼다(정의서 Azure LLM·kbaas 연동과 같은 방향). 바꿀 때 `LlmClient` 구현 교체 + security F-9(호출 전 감사) 선행 — 근거 handoff/agents/security/2026-12-20_2230_a58fbdeb.md.
 
-### 222. 12-23 시연 — 대리 G(1655734) 제안 준비 현황 2026 건 10곳+·지연 0·마감 위반 0·KB 사실 일치 (사용자 12-21) [담당: main → data-auditor(공고문 확보·마감) → backend-dev-write(inst_pack) → main(리허설·시연 PC)]
-- 현재: 대리 G 10곳 적재는 다른 PC에서 완료(자택PC DB엔 없음). 사용자 12-21 23시 — 12-22 = 회사시연PC 세팅 마감·12-23 시연, PC 3대(자택·회사개발·회사시연), Q15 경기상권·섬진흥원 대리 G 소관 맞음(10곳 유지), --end stop 은 한국부동산원만(진행 중 건 수 유지, 합격표 C1). 보정 SQL 기관 이름으로 찾기(336d80a5), 세팅 순서표(90e0e9a5). 219(대리 Z 11곳) 흡수.
-- 다음 한 걸음: 12-22 회사시연PC에서 순서표대로(백업→apply-mysql→결재선 5640327→seed P5→inst_pack_load→P7·P8·P9→P4·P10→인천 lost·부동산원 stop→보정 SQL→approval-skip 끄고 재기동)→합격표 대조. 관리자 계정 SQL은 뉴스 반입(4-3b)에만, 시연 뒤 8-1 비활성(12-22). 대조 때 Q8·Q10.
-- 12-22(오늘할일): 도로교통 PT 10-22(마감 주 안)·당행 선정·협약 완료(사후관리 11-20, 협약식 11-24, 협약 시작 2027-01-13), 사학연금 PT 12-24. seed_demo_accounts.sql이 결재자(5640327·수동) 보정 → 순서표 4-1 화면 지정 대체. 남은 것: 순서표 4-1·4-5·4-6b·4-8과 리허설체크 ③(진행 중 수)·④(도로교통 11-10 삭제·협약식 11-24, 연구재단 12-23·국민연금 01-20 제안발표 삭제, 사학연금 12-24)을 부트스트랩 `load` 출력 기준으로 고침. 이미 적재한 PC는 inst_pack_load → seed_demo_progress → seed_fix_check_dates 순(옛 PT 행은 자동 삭제 안 됨). 관찰: 서울교통공사 품의일 순서, 섬진흥원 제출기한 11-11 날짜 혼동 가능 → 리허설 때 data-auditor 확인. 로그인 목록을 켤 때는 USERS 실명 점검(security 1458 5절 조건), 남은 선택 과제: /auth/directory 404 모양 통일. 근거 docs/시연/README.md 'A~F', handoff/agents/pm/2026-12-22_0912_a3a2d00a.md.
-- 자세히: docs/시험안내/2026-12-21_2350_main_시연PC세팅순서.html, 근거 handoff/agents/backend-dev/2026-12-21_23*_a8537642.md, 마스터 계획 handoff/agents/planner/2026-12-21_1334_ab6d4dcb.md, 출처 2026-12-21_summary.md ## Session 23:55.
-
-- 12-22 추가(오늘할일 세션): 뉴스 CSV 10곳 27건(e44b5685)은 순서표 4-3b — inst_pack_load 뒤에만 반입, 관리자 권한 필요(없으면 건너뜀), 서버 파서로 실반입 미검증. kidp 신한 선정 근거 '담당자 확인'(e44b5685), 도로교통 PT 11-10 완료(7f66bf7a). 순서표에 AI 상속 키·예열 로그·AI 실측(시연질문 4개·120초·로그 3줄) 추가. 근거 kgi-ggreport-web/tools/demo/news/README.md, handoff/agents/pm/ 12-22 PUSH-GATE 보고.
-
-### 223. 기관 아카이브 '바뀐 이유' 답·AI 요약 — 병합·시험 완료, AI 속도 실측 대기 (12-23 시연 직결) [담당: main → design-reviewer]
-- 현재: backup/archive-local-12-21 병합 aa41ecf8(화면 3362·서버 5019 통과). design-reviewer 8080 재점검 화면 통과. AI는 설정 누락으로 LLM_OFF였음 — 아카이브 AI는 ggreport.llm.ollama.enabled=true·models 에 모델 포함·archive.llm-model 이 함께 있어야 켜짐. exaone3.5:2.4b 시험 결정(사용자 12-21).
-- 다음 한 걸음: 회사시연PC에서 2.4b 실측(예시 밖 질문 3개, 120초 넘으면 '서버 답 먼저' 질문 재상정). 시연 전 화면 수정 2건(P2-3 LLM_OFF 띠 '꺼짐' 문구·P3-3 presets 중복 호출 429)은 해소(38a9053e).
-- 자세히: handoff/agents/design-reviewer/2026-12-21_2336_a52745f7.md, A~G handoff/sessions/2026-12-21_1930_main_아카이브변경이유.md, 출처 2026-12-21_summary.md ## Session 23:55.
-
 ### 224. 공동작성 — 1차: 협의체 자료 판 이력(커밋 74f94d70), 다음: 실시간 동시 편집 시범 (사용자 12-22) [담당: main → qa-verifier → backend-dev]
 - 현재: 74f94d70 판 이력(새 판·판 이력·REV_STALE·5·6·7 확정본, 마이그레이션 123, 스위치 ggreport.prep-rev-enabled 기본 false) 커밋, 서버 5062·화면 3403 통과, 자택 로컬 DB 123 적용. 시연 계정 통일 7cfb3cbc. 남은 것: 재기동 뒤 시험안내 docs/시험안내/2026-12-22_0140_cowrite_판이력_공동작업.html playwright 확인→확인완료_, PUSH-GATE(design-reviewer 포함), 시연 뒤로 미룬 것(스위치 재끔 시 옛 판 노출·끝난 건 확정 검사·50개 한도에 옛 판 셈).
 - 다음: 사용자 12-22 "동시 접속 작성" → fable 설계(handoff/agents/history/2026-12-22_실시간공동편집_설계.md): 브라우저 Yjs+Tiptap(docx)·FortuneSheet(xlsx), war 안 롱폴링 중계·DB 로그, 저장=새 판. 시연 뒤 2일 시범(한글 IME·서식 손실·운영망 롱폴링 통과)부터, 본 구현 약 4~5주. pptx는 판 이력 유지. OnlyOffice(WSL 8701)는 참고용.
@@ -1137,11 +1124,6 @@
 - 자세히: handoff/agents/design-reviewer/2026-12-21_2336_a52745f7.md 5절.
 
 
-### 226. 아카이브 재무·관리자 메모·회의록 차단을 아카이브 자체 규칙으로 — security 12-21 밤 참고 [담당: planner → backend-dev → -write]
-- 현재: 전산·디자이너는 Ctx.ext 로 서버 차단(확인). 재무·관리자는 이력 확인 게이트·기존 열람 판정에 기대 간접 차단 — 넓히기(:1158)·history-gate=false 경로에서 재무가 담당·관심 주인이면 풀에 들어갈 수 있음(추정). 그 밖 참고: seed_demo_progress.py --allow-remote 유지 여부.
-- 다음 한 걸음: 시연 뒤 planner가 규칙 적용 범위 확인 → backend-dev 지시서(ext = isExt(me) || viewerOf(me)==null 안 + 재무·관리자 시험).
-- 자세히: handoff/agents/security/2026-12-21_23*_aba88fbd.md 3절.
-
 ### 227. 시연 뒤 — 조달청 낙찰정보서비스 활용신청·5곳 입찰 결과 재조회 (사용자 12-22) [담당: 사용자(활용신청) → data-auditor]
 - 현재: collector/.env.local 의 공공데이터 키가 조달청 낙찰·입찰공고 서비스에 미등록(403 SERVICE_KEY_IS_NOT_REGISTERED). 나라장터 원문도 로그인 이동 → 도로교통·연구재단·인천교통·디자인진흥원·경기상권 5곳 공고·유찰·약정 미확인. 섬진흥원 notes '결과 불명'은 12-15 기술평가 결과 공고(kidi.re.kr/Tender/212)로 낡음.
 - 다음 한 걸음: 12-23 뒤 사용자가 공공데이터포털에서 '조달청 나라장터 낙찰정보서비스' 활용신청(키는 .env.local, 채팅·Git 금지) → data-auditor 가 공고번호 9건(inst_pack *.json 의 R26BK…) 개찰·낙찰 재조회 → pack 대조표 → 승인 뒤 반영.
@@ -1149,7 +1131,7 @@
 
 ### 228. 아카이브 AI 나중(29f13e0a) — 시연 리허설 확인·시연 뒤 후속 (12-22) [담당: main(리허설) → planner·backend-dev]
 - 현재: 서버 답 먼저·AI 나중(llm-async, 시연PC true)·쓰는 동안 잠금·뜻 가드·감사 보강·경과 팝업 미루기 커밋. qa 조건부 통과 — D1 단정어 가드가 국민연금 사유 요약(결정·인하 표현)을 버려 서버 요약·띠만 나올 수 있음. (D2 경과 팝업 하루 1회 억제는 사용자 12-22 지시로 철회 — 로그인마다 뜸).
-- 다음 한 걸음: docs/시연/2026-12-23_시연_리허설체크.md (b)표대로 시연PC 리허설에서 국민연금 질문 1~2 각 3회(D1 대비 지시문 패치안 handoff/agents/backend-dev/2026-12-22_0723_ad4a1997.md — 0회일 때만 적용) → 서버 로그 archive-llm verdict 의 drop-meaning 수 기록, AI 요약 0회면 지시문에 단정어 금지 한 줄(backend). 시연 뒤: 직전 회차 정의(planner), 값 역할(본안·참고안) 대조, ArchiveAiJobs Error 미포착(P3), 잠금 중 Enter 안내·aiBusy 단위 시험(P3), 국민연금 minutes null 확인.
+- 다음 한 걸음: 시연 끝. 후속: 직전 회차 정의(planner), 값 역할(본안·참고안) 대조, ArchiveAiJobs Error 미포착(P3), 잠금 중 Enter 안내·aiBusy 단위 시험(P3), 국민연금 minutes null.
 - 12-22: 작년 선정 은행 첫 문장을 서버가 만든다(ArchiveSearchService selectionLead — 같은 은행이면 '현재도', 다르면 '현재는', 기록이 없거나 둘 이상이면 문장 없음). N-2(시점 낱말 + '선정 결과' + 유효 표지 AI 문장 버림, ArchiveLlm). 다시 열기(rebuild)에는 첫 문장이 없다(범위 밖). 커밋 `aba3b971`.
 - 자세히: handoff/agents/qa-verifier/2026-12-22_0055_ade1e656.md(D1·D2·4절), handoff/agents/backend-dev/2026-12-22_0036_add4bd27.md(③ 회차 판정), handoff/agents/planner/2026-12-22_0029_aca9f2c4.md·0034_a1ccca83.md.
 
@@ -1163,29 +1145,25 @@
 - 다음 한 걸음: hwp 설계(backend-dev)·P1 패치안(backend-dev)·기획 판정(planner)을 병렬로 받는다 → security(hwp) → 시연 뒤 -write 적용 → mvn test·탐침 재실행 → 같은 정답표로 qa 재채점 → P2·P3.
 - 자세히: handoff/agents/history/2026-12-22_입찰공고_배점표·제출서류_전수검증.md(결함·코드 위치·근거 보고서 표), handoff/agents/pm/2026-12-22_0152_a86cec68.md(순서·배분), handoff/agents/qa-verifier/2026-12-22_01xx_*.md(정답표·대조), 기준 산출물 C:/dev/rfp_probe_baseline/(저장소 밖, 탐침 rfp_out*·원문 ref_txt*). 관련 결정: Q-2026-12-03-01(뒤집힘), 12-02-03, 12-01-03, 12-11-rfp-attach. 기획 판정 1~8(팀 확정): handoff/agents/planner/2026-12-22_0159_af843050.md → 화면규칙 기관 상세 '공고 읽기 규칙' 절·00_업무흐름·기관 아카이브 89행에 반영(미적용 표시).
 
-### 230. 화면 안내 문구 ↔ 실제 동작(결재형/즉시형) 맞추기 — 담당자 변경 1차 완료, 후보 2건 (사용자 12-22) [담당: backend-dev(sonnet, 스위치·valueOnly 확인) → frontend-dev → -write → qa]
-- 현재: 담당자 변경 화면을 고쳤다. 결재형/즉시형 토스트와 안내를 나누고, 하단 긴 안내는 화면 설명서로 옮겼다. 결재 대기 중에는 빨간 글씨 안내와 단추 비활성(aba3b971). 로그인 계정 이름표는 '계정 (팀·직위)'. 한국섬진흥원 55번은 팀장 C 승인으로 반영 확인.
-- 다음 한 걸음: ⓐⓑ **12-23 확인 완료·수정 없음**(서버 can_start_prep/can_request_open로 스위치 ON이면 결재형 창이 뜸, 금고 방식은 valueOnly 경로 — 근거 handoff/agents/frontend-dev/ 12-23 자동저장본). 남은 문구 결정 1건: APPROVAL_NOW_MSG '구분·금고 방식은 바로 바뀝니다'를 '올해 목표·주 담당 그대로일 때'로 한정할지(기본: 그대로 둠). ⓒ grep으로 못 잡는 문구는 화면별로 시연 뒤 점검. ⓓ 한국부동산원 54번은 영업팀장 본인이 대상이라 결재자가 부장 A(2674805) — 팀장 C로는 승인 불가, 부장 A 승인 뒤 반영되는지 확인하고 과장 H·대리 G 결재 시험을 마무리.
-- 자세히: handoff/agents/planner/2026-12-22_1427_aa6b3fd8.md(어긋남 표·이관 메모), 규칙 docs/화면규칙/00_공통.md('안내 문구는 결재형/즉시형 그대로 말한다')·'제안 준비 현황 - 기관 상세.md'.
-
 ### 231. 시연 데이터 부트스트랩(bootstrap_demo.py) — 점검 전용 완료, 기준 확정·실행 기능은 시연 뒤 [담당: 사용자(출력) → backend-dev → security → -write]
 - 현재: `tools/demo/bootstrap_demo.py`의 check·verify·clean(목록만)·load(명령 출력)·diff와 `demo_baseline.json`, 시험 24건 통과. 이력 10곳·관심 3곳은 PENDING/PROVISIONAL 상태다. '근로복지공단본부' 이름이 맞는지, 사학연금이 관심 건인지 제출 완료 목표인지 확인이 필요하다.
 - 다음 한 걸음: 사용자가 docs/시연/README.md C-1 `check --emit-baseline`을 실행하고 출력을 받아 baseline 확정. 시연 뒤: `load/clean --execute`(삭제 전 FK 전수 조사·security), 공고 42곳 적재 도구(213), nps 0.12→0.13 정정 스크립트화.
 - 자세히: docs/시연/README.md A(원칙·정리 범위)·B·C·E절.
 
 ### 232. 아카이브 12-22 밤 작업 마무리 + 이어서 할 일 전부 (사용자 12-22: 퇴근 후 다른 PC에서 이어서 시험) [담당: 사용자(시험·config) → main → qa-verifier·backend-dev·planner]
-- 현재: 커밋 e16ae32e(글씨 확대·같은 회의록 출처 칩 1개·AI 상세 정리 llm-detail 기본 꺼짐) + 이번 커밋(질문 기록 날짜·요일 머리줄, ✕ 삭제=내 목록에서 숨김(ARCHIVE_ACT HIDE·OK, 마이그레이션 없음, POST /archive/queries/{id}/hide), '아직 질문이 없습니다.' 제거, 새 대화마다 대표 질문 5개). 화면 시험 3446 통과, 서버 아카이브 3종(ApiTest 130·LlmTest 44·AiJobsTest 7) 통과. **서버 전체 mvn 시험은 다른 세션 컴파일 충돌로 못 돌림 → 다른 PC에서 `cd kgi-ggreport-web && mvn -q -o test` 필요(ConfigEnvsSafetyTest 는 로컬 approval-skip=true 면 실패, 정상).**
-- 다음 한 걸음(사용자, 다른 PC): ①git pull → 8080 재빌드·재기동 → Ctrl+F5 ②docs/시험안내/2026-12-22_2230_main_아카이브질문기록날짜삭제대표질문.html·2050_main_아카이브글씨출처합치기상세AI.html 시험(둘 다 직접 화면 확인 안 한 상태, ②③④ 칩·✕·요일 먼저) ③config: 시연 때 ggreport.bid-target.approval-skip.enabled=true(결재 건너뛰기, 동작은 실제 승인과 동일), 시연 뒤 false. ggreport.archive.llm-detail=false 유지(2.4b는 85~100초·일부 오정리). 모델 데우기: 시연 직전 아카이브 질문 1개.
-- 이어서 할 일 상세: (a) 시험안내 직접 확인 잔여 — 1950(②칩 클릭 패널·③은행 첫 문장·④바뀐 이유·⑤되묻기/제한), 1700 ⑤, 0140·0010 일부, 12-15~12-22 약 32개 파일 중 미완, 모두 통과한 파일은 앞에 '확인완료_' 붙이고 docs/시험안내/index.html 링크 수정, 1600 파일 ②는 같은 팀 즉시 반영으로 낡음(메모). (b) 한국부동산원 요청 54(부장 A 승인 또는 대리 G 취소). (c) 시연 밖 잔여 30건 정리는 시연 뒤(clean --execute). (d) 순서표 docs/시험안내/2026-12-21_2350_main_시연PC세팅순서.html 4-1·4-5·4-6b·4-8 문구, 리허설체크 12-23 확인. (e) 공고 기록 42곳(이 PC 0건) — NEXT 213. (f) docs/화면규칙 아카이브 화면 규칙에 3단 형식·출처 합치기·날짜/요일 묶음·✕ 숨김·대표 질문 반영(미작성, planner). (g) db README/아카이브 주제 README에 'ARCHIVE_ACT.ACTION_CD 에 HIDE 추가(내 목록에서 숨김, 질의·인용 행 보존)' 한 줄(미작성). (h) AI 상세 정리: 큰 모델(qwen3.5:9b·gemma4:12b)로 3문항 재측정 후 llm-detail 켤지, 부서 정보는 화자 이름표 어휘 추가(security 재검토 B2)·회의 정리 '부서 의견' 소제목·본문에 있을 때만(현 안) 중 결정, 상세 대기 중 입력 잠금 정책, 메모로 확장. (i) 숨김 확장: 대화 묶음 단위 삭제는 묶음 id 마이그레이션 필요(시연 뒤), 확인창 문구에 감사 기록 보존 안내 여부. (j) 보안 후속: ENFORCE=0에서 결재선 자기 변경으로 같은 팀 우회(security 12-22 중), 이름표 B2 예외는 SpeakerLabels 주석에 기록됨. (k) 최대 5명 동시 편집, 제안팀 SALES 경로 같은 팀 즉시 반영, 화면규칙 64줄(영업부장 쪽지) 확인.
+- 현재: 12-23 해소 — (f) 화면규칙 3단 형식·출처 합치기·날짜/요일·✕ 숨김·대표 질문(972313d9), (g) kgi-ggreport-web/README.md HIDE 한 줄(972313d9), (j) 꺼짐·켜짐 모드에서 결재선·역할을 바꾼 뒤 같은 팀 즉시 변경은 결재형으로 되돌림(766aee2b). (b) 54번·(d) 순서표 문구는 시연이 끝나 낡아서 버림.
+- 다음 한 걸음: (a) qa-verifier(opus, playwright)가 시험안내 1950·1700 ⑤·0140·0010·12-22_2230·2050 확인 → 통과한 파일은 '확인완료_' 붙이고 색인 고침 / (j) 후속: OTHER_TEAM_MSG·TEAM_NOT_RESOLVED_MSG 문구, 새 팀장 승인 뒤 기준 시각이 다시 잡히는 남은 위험, USERS를 PERM_CHANGE_LOG 없이 고치는 경로(uploader·인사 연동) 확인 — 근거 handoff/agents/backend-dev/2026-12-23_1652_acdc6b9a.md 7절·security 12-23 a006deea / (c) 30행 정리는 231 실행 기능과 함께 / (e)=213 / (h) 큰 모델(qwen3.5:9b·gemma4:12b) 3문항 재측정 / (i)·(k) 보류.
+- 이어서 할 일 상세: 위 다음 한 걸음 참조. 12-22 원문 (a)~(k)는 handoff/2026-12-22_summary.md 'Session 22:30'.
 - 자세히: handoff/2026-12-22_summary.md 'Session 22:30', 보고서 handoff/agents/backend-dev/2026-12-22_2002_a2e5893a.md(상세 AI 설계), security 보고 12-22 20시대, 질문 기록 숨김 설계 backend-dev 12-22 21시대, docs/시험안내/2026-12-22_2230_main_아카이브질문기록날짜삭제대표질문.html.
 
 ### 233. 기관 아카이브 검색 고도화 — 이사회·금리 편중 줄이고 DB 구조화 조회로 (사용자 12-23) [담당: planner(열람 범위·용어) → backend-dev → -write → security·qa]
-- 현재: 설계 완료(읽기 전용). 편중 원인 = 검색 원천 4종(메모는 위원회 단계만, 회의록=이사회)·금리/출연금 낱말 하드코딩(ArchiveChangeAnswer.TARGETS·ArchiveLlm.FRAME_WORDS/SYSTEM 6·7·9항·selectionLead)·순위가 단순 포함 개수·화면 기본 질문 5개가 전부 국민연금 이사회·금리. DB에 있는데 안 읽는 표: BID_PREP_CMT_ROW(가산금리·금액 구조화 값), BID_EVENT_SCHED(참석·일정), BID_PREP_PLAN, INST_NEWS_ITEM, INST_HEAD, 공고, BID_ASSIGNMENT 등.
-- 다음 한 걸음: 1단계(3~5일, 설정 키 0) a.필드 지식 카탈로그 archive/fields.json+ArchiveCatalog(동작 보존 이전) b.AttendSource(BID_EVENT_SCHED, 화면규칙 ④ 협의체 참석 현황) c.SYSTEM 일반/금고부록 분리 d.희귀어 가중 순위 e.대표 질문 다양화 f.골든 질문 30문항. 2단계: retriever 레지스트리·ApprovalSource(CMT_ROW)·QueryPlan(LLM은 enum JSON 라우팅만, ggreport.archive.llm-route 기본 false)·124 마이그레이션(F_KINDS 40→200자)·COMPARE/TREND/COUNT. 3단계(선택): 임베딩은 권한 통과 풀 안 메모리 캐시.
+- 현재: 설계 완료(읽기 전용). 편중 원인 = 검색 원천 4종(메모는 위원회 단계만, 회의록=이사회)·금리/출연금 낱말 하드코딩(ArchiveChangeAnswer.TARGETS·ArchiveLlm.FRAME_WORDS/SYSTEM 6·7·9항·selectionLead)·순위가 단순 포함 개수·화면 기본 질문 5개가 전부 국민연금 이사회·금리. DB에 있는데 안 읽는 표: BID_PREP_CMT_ROW(가산금리·금액 구조화 값), BID_EVENT_SCHED(참석·일정), BID_PREP_PLAN, INST_NEWS_ITEM, INST_HEAD, 공고, BID_ASSIGNMENT 등. 12-23 끝: 1a 낱말 사전 archive/fields.json+ArchiveCatalog(972313d9, 출력 동일), 1b 주요 일정·참석 원천 ATTEND(BID_EVENT_SCHED, '일정' 정규식·연 단위 창, 20dd1c5c). ①선언 ②같은 권한 ③2곳 비교는 권장안 확정. 정답지 v1 32문항·범주별 대표 질문 30개 작성(planner afd8aae2).
+- 후속 소수(security 12-23 a5bb9dbe, 하): ⓐ'일정' 정규식에 공백 없는 꼴(일정수준·일정기간·일정량·일정률)도 배제+시험 ⓑ예정일 없는(~0~) 인용 다시 열기 창을 검색 창(-245~+120일)과 맞춤 또는 시험으로 고정.
+- 다음 한 걸음: 1c SYSTEM 일반/금고 부록 분리 → 1d 희귀어 가중 순위(ArchiveLlm·ArchiveSearchService라 차례로, backend-dev sonnet → -write) / 병렬: data-auditor가 정답지 기대값 채움(8번 모순 쌍·11번 기관) → backend-dev 조회 선택 자동 채점(1f) / frontend-dev 1e: FALLBACK_PRESETS 5개 범주별 교체(archive.js 620행 근처)·detail_link screen=event_schedule 열기·ATTEND 칩 이름 통일('참석 현황' vs '주요 일정·참석')·225와 한 회차, 모양이 바뀌면 시안 먼저 / 남은 것: ArchiveApiTest에 ATTEND API 시험 A·C·D·G·H(EventScheduleApiTest 시드 도우미 공용화), README에 'KIND_CD ATTEND·REF_KEY ATTN~ 추가, 마이그레이션 없음' 한 줄.
 - 먼저 정할 업무 질문(planner→pm): ①애매한 항목('작년 금액')은 되묻기 vs '출연금으로 이해하고 찾았습니다' 선언 후 답(권장: 선언) ②일정·참석·승인안 값·뉴스·기관장 기록을 다른 화면 열람 권한과 같게(권장: 같게) ③기관 2곳 비교 질문 허용 여부 ④운영(Azure) 임베딩 가능 여부(정보보호 회신 NEXT 221).
 - 자세히: handoff/agents/backend-dev/ 2026-12-23 최신 자동저장본(아카이브 고도화 설계), docs/화면규칙/기관 아카이브 검색.md 76행.
 
 ### 234. 전 데이터 LLM 활용 — 공통 기반(허용 조회 목록·권한/감사/검증 관문·모델 교체·정답지) (사용자 12-23) [담당: planner(결정 질문) → backend-dev(opus, 공통 기반 설계) → security → -write → qa]
 - 현재: planner(Fable) 전략 제안 완료(읽기 전용). 방향 = 서버가 허용한 조회를 LLM이 골라 부르고 문장만 LLM이 씀(LLM SQL 금지·권한은 서버·숫자는 서버 값). 도메인 12개 지도, 우선순위 1 아카이브 범위 확대(=233) 2 공고 추출 3 건별 상황 요약 4 값 불일치 알림, 쓰기는 초안까지(결재·권한·감사·쪽지는 LLM 대상 제외). **사용자 12-23 "권장안대로" — Q1~Q6 확정**: ⓐ아카이브 범위 먼저 / ⓑ초안까지(저장·상신·승인은 사람이 기존 단추) / ⓐ운영 AI 서버로는 공개 자료·정형 값만(정보보호 회신 NEXT 221 후 확정) / ⓐ쪽지·결재 의견·감사 기록은 검색 대상 제외 / ⓐ정답지는 팀 초안+영업 1인 확인 / ⓐ입구는 아카이브 한 화면.
-- 다음 한 걸음: 233 1단계 진행 + 정답지 v1(약 30문항) → backend-dev(opus) 공통 기반 설계(아카이브·대본 초안을 같은 관문으로 옮기는 순서) → security. Q3은 NEXT 221 회신과 묶음. 화면규칙 아카이브 62행(기본 모델 7.8b)은 2.4b 시험으로 낡음 — 정정 필요.
+- 다음 한 걸음: 233 1단계 진행 + 정답지 v1(약 30문항) → backend-dev(opus) 공통 기반 설계(아카이브·대본 초안을 같은 관문으로 옮기는 순서) → security. Q3은 NEXT 221 회신과 묶음.
 - 자세히: handoff/agents/planner/ 2026-12-23 자동저장본(전 데이터 LLM 전략, 보고 4-4~4-9·5절 Q1~Q6·8절 화면규칙 초안), handoff/agents/backend-dev/2026-12-23_1307_aee79551.md, NEXT 129·220·221·229·233.

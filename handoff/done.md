@@ -851,3 +851,7 @@
 - 해소(12-22): 로그인 화면이 기존 고정 계정에 DB 활성 사용자를 합쳐서 보여 준다(사번이 같으면 고정 계정을 우선한다). 스위치 `ggreport.login.directory.enabled`는 기본 꺼짐이고 로컬 MySQL에서만 켜진다. JNDI·Oracle이면 기동할 때 강제로 끈다. ConfigEnvsSafetyTest에 견본 false 고정과 코드 기본값 꺼짐 시험 2건을 넣었다. 계정 이름표는 '계정 (팀·직위)'. 커밋 `aba3b971`.
 - 근거: handoff/agents/security/2026-12-22_1458_ab32d09d.md, handoff/agents/backend-dev/2026-12-22_1501_a6643330.md, 이전 조사 handoff/agents/planner/2026-12-15_1406_aa7f4ce8.md.
 - 남은 선택 과제(404 모양 통일, 시연PC USERS 실명 점검)는 NEXT 222 줄로 옮겼다. 운영 해법은 NEXT 35(SSO) 그대로다.
+- 222 12-23 시연(대리 G 10곳) — 시연 완료. 근거 docs/시연/2026-12-23_시연_리허설체크.md, 2026-12-22_summary.md.
+- 223 아카이브 '바뀐 이유'·AI 요약 — 병합 aa41ecf8·38a9053e, 12-23 시연 사용(2.4b 실측값 기록 없음).
+- 226 아카이브 재무·관리자 메모·회의록 차단 — CaseHistoryService.noPrepRecords(viewerOf==null||EXT), 20dd1c5c. 근거 backend-dev/2026-12-23_1714_aa997b0e.md.
+- 230 안내 문구↔결재형/즉시형 — 담당자 변경 aba3b971. 후보 2건은 12-23 확인 결과 어긋남 없음(frontend-dev 12-23 a1796058), APPROVAL_NOW_MSG는 그대로 둠(팀 결정).
