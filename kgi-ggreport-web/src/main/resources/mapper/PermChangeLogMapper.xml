@@ -25,4 +25,11 @@
     <where><if test="targetEmpNo != null">TARGET_EMP_NO = #{targetEmpNo}</if></where>
      ORDER BY CHG_ID DESC LIMIT #{limit}
   </select>
+
+  <select id="countSince" resultType="int">
+    SELECT COUNT(*) FROM PERM_CHANGE_LOG
+     WHERE TARGET_EMP_NO IN <foreach collection="targets" item="t" open="(" separator="," close=")">#{t}</foreach>
+       AND ITEM IN <foreach collection="items" item="i" open="(" separator="," close=")">#{i}</foreach>
+       AND CHANGED_AT &gt;= #{since}
+  </select>
 </mapper>

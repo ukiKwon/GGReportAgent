@@ -612,6 +612,61 @@ public class PrepAttachApiTest {
         assertEquals(0, count("SELECT COUNT(*) FROM BID_ASSIGNMENT WHERE BID_CASE_ID=? AND ACTIVE_YN=1 AND EMP_NO=?", bid, lead2));
     }
 
+    private void logLineChange(String target, String item, String at) {
+        jdbc.update("INSERT INTO PERM_CHANGE_LOG (CHANGED_AT, ACTOR_EMP_NO, TARGET_EMP_NO, ITEM, BEFORE_VALUE, AFTER_VALUE) VALUES (?,?,?,?,?,?)",
+                at, "8203417", target, item, LEAD, LEAD);
+    }
+
+    /** NEXT 232 j(security 12-23): 마지막 담당 변경 뒤 결재선이 바뀐 사람이 끼면 같은 팀이어도 결재형. */
+    @Test
+    public void 담당_변경_뒤_결재선이_바뀌면_같은_팀이어도_결재형이다() throws Exception {
+        String bid = opened();   // 담당자 = 윤서준(MEMBER2)
+        logLineChange(MEMBER2, "user:APPROVER", Times.nowIso());
+        String path = "/bidcases/" + bid + "/prep/assignees/change";
+        MvcResult r = postJson(path, MEMBER2, "{\"add_emp_nos\":" + arr(MEMBER) + ",\"reason\":\"함께 맡음\"}");
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        assertEquals("APPROVAL", json(r).path("mode").asText());
+        assertTrue(json(r).path("req_id").asLong() > 0);
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_ASSIGNMENT WHERE BID_CASE_ID=? AND ACTIVE_YN=1", bid));   // 승인 전에는 그대로
+        assertEquals(0, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD='ASSIGNEE_CHANGE' AND OUTCOME='OK' AND TASK_CD='DIRECT_TEAM'", bid));
+        assertEquals("APPROVAL", json(getAs("/bidcases/" + bid + "/prep", MEMBER2)).path("viewer").path("assignee_change_mode").asText());
+    }
+
+    /** 변경 기록이 마지막 담당 변경보다 앞서면 그대로 즉시형. */
+    @Test
+    public void 결재선_변경이_담당_변경보다_오래되면_즉시형이다() throws Exception {
+        String bid = opened();
+        logLineChange(MEMBER2, "user:APPROVER", "2000-01-01T00:00:00.000000+00:00");
+        String path = "/bidcases/" + bid + "/prep/assignees/change";
+        MvcResult r = postJson(path, MEMBER2, "{\"add_emp_nos\":" + arr(MEMBER) + ",\"reason\":\"함께 맡음\"}");
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        assertEquals("DIRECT", json(r).path("mode").asText());
+    }
+
+    /** 체인 중간 사람(P2)의 변경 기록도 잡는다. */
+    @Test
+    public void 결재_체인_중간_사람의_변경_기록도_결재형으로_보낸다() throws Exception {
+        String bid = opened();
+        logLineChange(LEAD, "user:ROLE", Times.nowIso());   // 체인 끝 영업팀장의 역할 변경 기록
+        String path = "/bidcases/" + bid + "/prep/assignees/change";
+        MvcResult r = postJson(path, MEMBER2, "{\"add_emp_nos\":" + arr(MEMBER) + ",\"reason\":\"함께 맡음\"}");
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        assertEquals("APPROVAL", json(r).path("mode").asText());
+    }
+
+    /** 시각 표기가 다른(+09:00) 기준 시각도 UTC 로 바꿔 비교한다 — 문자열 비교로 즉시형으로 새지 않는다. */
+    @Test
+    public void 기준_시각_표기가_달라도_UTC로_맞춰_비교한다() throws Exception {
+        String bid = opened();
+        // 담당 변경 시각을 +09:00 표기(실제 순간: 2026-12-23T00:00Z)로, 결재선 변경 기록을 그 1시간 뒤 UTC 로 둔다
+        jdbc.update("UPDATE BID_ASSIGN_CASE SET UPDATED_AT=? WHERE BID_CASE_ID=?", "2026-12-23T09:00:00+09:00", bid);
+        logLineChange(MEMBER2, "user:APPROVER", "2026-12-23T01:00:00.000000+00:00");
+        String path = "/bidcases/" + bid + "/prep/assignees/change";
+        MvcResult r = postJson(path, MEMBER2, "{\"add_emp_nos\":" + arr(MEMBER) + ",\"reason\":\"함께 맡음\"}");
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        assertEquals("APPROVAL", json(r).path("mode").asText());
+    }
+
     /** 사용자 12-22: 같은 팀 즉시형도 결과 인원(1~10명)·이미 담당·다른 팀 추가 검사는 그대로다. */
     @Test
     public void 같은_팀_즉시_변경도_인원_중복_다른_팀_검사를_지난다() throws Exception {

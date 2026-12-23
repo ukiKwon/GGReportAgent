@@ -12,6 +12,7 @@ import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.mapper.ApprovalRequestMapper;
 import com.kbstar.kgi.ggreport.web.mapper.BidAssignmentMapper;
 import com.kbstar.kgi.ggreport.web.mapper.BoardMaterialMapper;
+import com.kbstar.kgi.ggreport.web.mapper.PermChangeLogMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
 import com.kbstar.kgi.ggreport.web.mapper.SysUserMapper;
 import com.kbstar.kgi.ggreport.web.support.ApproverRules;
@@ -23,12 +24,16 @@ import com.kbstar.kgi.ggreport.web.support.Teams;
 import com.kbstar.kgi.ggreport.web.support.Times;
 import com.kbstar.kgi.ggreport.web.web.Actor;
 import com.kbstar.kgi.ggreport.web.web.ApiException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -70,6 +75,7 @@ public class BidAssignmentService {
     static final String SELF_REASON = "팀장 자기 포함 배정";
 
     private static final ObjectMapper JSON = new ObjectMapper();
+    private static final Logger LOG = LoggerFactory.getLogger(BidAssignmentService.class);
 
     private final BidAssignmentMapper mapper;
     private final SysUserMapper users;
@@ -81,10 +87,13 @@ public class BidAssignmentService {
     private final WatchGate watch;   // 140 C2 — 관심 기관 건 열람 관문(범위 판정보다 먼저)
     private final PrepSubmitLedger submitLedger;   // 12-07 — 담당 해제 시 대기 중인 제출 확인 요청 자동 취소(M5). 매퍼만 쓰는 장부라 순환 없음
     private final ProposalTeamTaskSync taskSync;   // 12-08 — 담당이 바뀌면 영업 작업(TASKS) 담당 칸을 맞춘다. 매퍼만 쓰는 컴포넌트라 순환 없음
+    private final PermChangeLogMapper changeLog;   // NEXT 232 j — 같은 팀 즉시형 판정에서 최근 결재선·역할·소속 변경을 본다(읽기만)
 
     public BidAssignmentService(BidAssignmentMapper mapper, SysUserMapper users, ApprovalRequestMapper requests,
                                 BoardMaterialMapper materials, LegacyFlowSwitch legacy, PrepMapper prepMapper,
-                                OrgScope org, WatchGate watch, PrepSubmitLedger submitLedger, ProposalTeamTaskSync taskSync) {
+                                OrgScope org, WatchGate watch, PrepSubmitLedger submitLedger, ProposalTeamTaskSync taskSync,
+                                PermChangeLogMapper changeLog) {
+        this.changeLog = changeLog;
         this.taskSync = taskSync;
         this.submitLedger = submitLedger;
         this.watch = watch;
@@ -1252,6 +1261,9 @@ public class BidAssignmentService {
         if (cur.isEmpty() || !t.containsAll(cur)) {
             return null;
         }
+        if (lineChangedSince(me, cur, bidCaseId)) {
+            return null;   // NEXT 232 j — 마지막 담당 변경 뒤 결재선·역할·소속이 바뀐 사람이 끼면 종전 결재형
+        }
         try {
             return t.containsAll(normalize(addIn)) ? t : null;
         } catch (ApiException e) {
@@ -1262,6 +1274,51 @@ public class BidAssignmentService {
     /** viewer 용 — 더할 사람은 후보(=내 팀)에서만 고르므로 담당 전원 기준으로 미리 정해진다. */
     boolean teamDirect(SysUser me, String bidCaseId) {
         return teamDirectScope(me, bidCaseId, null) != null;
+    }
+
+    /** 팀을 정하는 기록(결재선·결재 방식·자동 해제·역할·소속 단위) — PERM_CHANGE_LOG ITEM 값. */
+    static final List<String> LINE_ITEMS = Arrays.asList(
+            "user:APPROVER", "user:APPROVER_MODE", "user:APPROVER_RELEASED", "user:ROLE", "user:ORG_UNIT");
+
+    /**
+     * 이 건의 마지막 담당 변경(BID_ASSIGN_CASE.UPDATED_AT) 이후, 요청자·지금 담당자와 (영업팀원이면) 그 결재 체인의 첫 영업팀장까지의
+     * 결재선·역할·소속이 바뀌었는가. 기준 시각을 못 읽거나 파싱·조회가 실패하면 true(fail-closed → 결재형). 쓰기 없음.
+     * 기준 시각은 Java 에서 UTC iso 로 정규화해 비교한다(PERM_CHANGE_LOG 는 Times.nowIso 로만 쓴다).
+     */
+    boolean lineChangedSince(SysUser me, List<String> cur, String bidCaseId) {
+        BidAssignCase head = mapper.selectCase(bidCaseId);
+        String raw = head == null ? null : head.getUpdatedAt();
+        if (raw == null) {
+            return true;
+        }
+        String since;
+        try {
+            since = Times.iso(OffsetDateTime.parse(raw).toInstant());
+        } catch (RuntimeException e) {
+            return true;
+        }
+        try {
+            Map<String, SysUser> byEmp = org.ctx().byEmp;
+            Set<String> who = new LinkedHashSet<>();
+            who.add(me.getEmpNo());
+            who.addAll(cur);
+            for (String e : new ArrayList<>(who)) {
+                SysUser u = byEmp.get(e);
+                if (u == null || !MEMBER_ROLE.equals(roleOf(u))) {
+                    continue;   // 영업팀장의 팀은 자기 자신이 기준 — 체인을 볼 필요 없음
+                }
+                for (SysUser s : ApproverRules.chain(u, byEmp)) {
+                    who.add(s.getEmpNo());
+                    if (LEAD_ROLE.equals(roleOf(s))) {
+                        break;
+                    }
+                }
+            }
+            return changeLog.countSince(who, LINE_ITEMS, since) > 0;
+        } catch (RuntimeException e) {
+            LOG.warn("결재선 변경 기록 확인 실패 — 결재형으로 처리 ({})", e.getClass().getSimpleName());
+            return true;
+        }
     }
 
     /** 그 팀의 활성 영업팀장 사번(쪽지용 — 응답에 싣지 않음). */
