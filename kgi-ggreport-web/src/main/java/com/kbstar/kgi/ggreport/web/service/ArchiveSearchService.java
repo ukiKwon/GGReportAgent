@@ -1317,12 +1317,13 @@ public class ArchiveSearchService {
                 if (a.score != b.score) {
                     return b.score - a.score;
                 }
-                if (Math.abs(a.wscore - b.wscore) > 1e-9) {
-                    return a.wscore < b.wscore ? 1 : -1;
+                int c = Double.compare(b.wscore, a.wscore);
+                if (c != 0) {
+                    return c;
                 }
                 String da = a.date == null ? "" : a.date;
                 String db = b.date == null ? "" : b.date;
-                int c = db.compareTo(da);
+                c = db.compareTo(da);
                 return c != 0 ? c : a.id.compareTo(b.id);
             }
         });
