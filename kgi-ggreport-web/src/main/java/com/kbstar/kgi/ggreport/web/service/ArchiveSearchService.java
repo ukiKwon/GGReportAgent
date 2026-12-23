@@ -797,9 +797,11 @@ public class ArchiveSearchService {
         }
         String a = pastBanks.iterator().next();
         String b = nowBanks.iterator().next();
+        String selResult = ArchiveCatalog.term("sel_result");
+        String operating = ArchiveCatalog.term("operating");
         String text = a.equals(b)
-                ? asked + " 선정 결과는 " + a + iMyeo(a) + " 현재도 " + a + iGa(a) + " 운영 중입니다."
-                : asked + " 선정 결과는 " + a + iMyeo(a) + " 현재는 " + b + iGa(b) + " 운영 중입니다.";
+                ? asked + " " + selResult + " " + a + iMyeo(a) + " " + ArchiveCatalog.term("now_also") + " " + a + iGa(a) + " " + operating + "."
+                : asked + " " + selResult + " " + a + iMyeo(a) + " " + ArchiveCatalog.term("now_is") + " " + b + iGa(b) + " " + operating + ".";
         return new Lead(text, new ArrayList<String>(refs));
     }
 
@@ -1157,11 +1159,13 @@ public class ArchiveSearchService {
         String hi = r.termTo == null ? "9999-12-31" : r.termTo;
         boolean overlap = (to == null || lo.compareTo(to) <= 0) && (from == null || hi.compareTo(from) >= 0);
         if (r.termFrom == null) {
-            return overlap ? "시작일 미상 약정 · " + asked + "에 유효 — " : "시작일 미상 약정 — ";
+            String unknown = ArchiveCatalog.term("unknown_start");
+            return overlap ? unknown + " · " + asked + ArchiveCatalog.term("valid_in") + " — " : unknown + " — ";
         }
         String y = r.termFrom.substring(0, 4);
         boolean startsInside = (from == null || r.termFrom.compareTo(from) >= 0) && (to == null || r.termFrom.compareTo(to) <= 0);
-        return startsInside || !overlap ? y + "년 시작 약정 — " : y + "년 시작 약정 · " + asked + "에도 유효 — ";
+        String started = ArchiveCatalog.term("started_contract");
+        return startsInside || !overlap ? y + started + " — " : y + started + " · " + asked + ArchiveCatalog.term("also_valid_in") + " — ";
     }
 
     /** 예시 답을 쓰는가 — 예시 답 파일이 있고 AI 답(llm)이 꺼져 있을 때만(security A-2). 검색·다시 열기·예시 질문 목록이 같은 조건이다. */

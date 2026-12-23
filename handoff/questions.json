@@ -3930,9 +3930,9 @@
       "next": [],
       "options": "ⓐ같은 종류 기관 ⓑ같은 지역·종류 ⓒ금고 단수·복수 구성",
       "recommend": "기록된 권장안 없음",
-      "status": "open",
-      "answer": "",
-      "answeredAt": "",
+      "status": "answered",
+      "answer": "ⓐ 같은 종류 기관, 같은 종류 안에서는 같은 지역 먼저(팀 결정 12-23)",
+      "answeredAt": "2026-12-23",
       "appliedRef": "",
       "source": "auto"
     },
@@ -6941,10 +6941,10 @@
       "next": [],
       "options": "ⓐ예, 대신 승인 ⓑ아니오",
       "recommend": "기록된 권장안 없음",
-      "status": "open",
-      "answer": "",
-      "answeredAt": "",
-      "appliedRef": "",
+      "status": "done",
+      "answer": "사전준비 승인 폐지로 대상 없음. 대결=팀장 결재 전체 원칙(Q-2026-11-24-01)",
+      "answeredAt": "2026-12-23",
+      "appliedRef": "12-12 결정",
       "source": "auto"
     },
     {
@@ -8286,9 +8286,9 @@
       "next": [],
       "options": "",
       "recommend": "기록된 권장안 없음",
-      "status": "open",
-      "answer": "",
-      "answeredAt": "",
+      "status": "answered",
+      "answer": "가장 가까운 해로 넣되 넣은 해를 결과에 밝힘(팀 결정 12-23, 현재 동작 확인 뒤 적용)",
+      "answeredAt": "2026-12-23",
       "appliedRef": "",
       "source": "auto"
     },
@@ -12892,13 +12892,16 @@
       "source": "manual-backfill",
       "id": "Q-2026-12-18-archive-10",
       "summary": "'내 질문 기록'을 본인이 지울 수 있게 할지",
-      "status": "open",
+      "status": "done",
       "options": [
         "본인 목록에서 숨기기만(원본은 보존 기간까지)",
         "완전 삭제",
         "삭제 기능 없음"
       ],
-      "recommend": "본인 목록에서 숨기기만(원본은 보존 기간까지)"
+      "recommend": "본인 목록에서 숨기기만(원본은 보존 기간까지)",
+      "answer": "본인 목록에서 숨기기만(질의·인용 행 보존, HIDE 감사)",
+      "answeredAt": "2026-12-23",
+      "appliedRef": "fc738df3"
     },
     {
       "askedAt": "2026-12-18",

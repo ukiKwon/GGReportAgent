@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "change_targets": ["금리", "이자율", "출연금", "협력사업비", "배점", "수수료", "한도", "예치금", "가점", "금액", "점수"],
+  "frame_words": ["금고", "약정", "출처", "확인일", "비고", "기간", "예산", "연도", "참석", "현황", "메모"],
+  "terms": {
+    "safe_contract": "금고 약정",
+    "contract": "약정",
+    "term_start": "약정 시작",
+    "selected_concluded": "선정·체결",
+    "valid_period": "그 기간에도 유효했다",
+    "fx": "외화",
+    "krw": "원화",
+    "safe_agreement": "금고 협약",
+    "bank_name": "은행 이름",
+    "term_period": "약정 기간",
+    "selected": "선정됐다",
+    "dropped": "탈락했다",
+    "sel_result": "선정 결과는",
+    "now_also": "현재도",
+    "now_is": "현재는",
+    "operating": "운영 중입니다",
+    "unknown_start": "시작일 미상 약정",
+    "valid_in": "에 유효",
+    "also_valid_in": "에도 유효",
+    "started_contract": "년 시작 약정"
+  }
+}

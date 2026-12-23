@@ -44,7 +44,7 @@ final class ArchiveChangeAnswer {
     /** 변경 낱말 — 이 중 하나가 질문에 있어야 한다. */
     private static final String[] CHANGE_WORDS = {"바뀌", "바뀐", "바꿨", "바꾼", "변경", "조정", "달라", "달랐", "인상", "인하", "올렸", "내렸", "왜", "이유"};
     /** 대상 낱말(핵심 명사) — 질문 낱말이 이 말을 품으면 대상이 있는 것('가산금리' ⊃ '금리'). 없으면 이 틀을 쓰지 않는다. */
-    private static final String[] TARGETS = {"금리", "이자율", "출연금", "협력사업비", "배점", "수수료", "한도", "예치금", "가점", "금액", "점수"};
+    private static final String[] TARGETS = ArchiveCatalog.changeTargets();
     /** 이유 낱말 — 이 중 하나가 든 문장을 이유로 인용한다. */
     private static final String[] REASON_WORDS = {"견적", "의견", "요청", "협의", "절충", "때문", "따라", "이유", "사유", "반영", "경쟁"};
 

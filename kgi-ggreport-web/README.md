@@ -861,6 +861,8 @@ Ollama 쪽 키(`ggreport.llm.ollama.*`: `enabled`, `base-url`, `model`, `models`
 | N-6 | 관문 점유 뒤 예외가 나도 풀리게 `try` 안으로 정리 | 반영됨 |
 | N-7 | 대본 초안이 BUSY를 받으면 90초 동안 아카이브 AI는 관문을 잡지 않고 `LLM_BUSY`로 물러난다 | 반영됨 |
 
+`ARCHIVE_ACT.ACTION_CD` 값 중 HIDE는 '내 목록에서 숨김'이다. 사용자 본인의 질의 목록에서만 빼며, 질의 기록(ARCHIVE_QUERY)과 인용 행(ARCHIVE_QUERY_CITE)은 지우지 않고 보존한다. 이 표(ARCHIVE_ACT)는 추가 전용이라 숨김도 INSERT 한 줄이고 컬럼·스크립트 변경은 없다(121).
+
 순서: `security` 재검토 → `archive.llm=true`를 로컬 PC에서만 켠다. 운영 서버는 켜지 않는다. DB 스크립트 변경은 없다(기존 열에 새 코드값만 들어간다).
 
 응답에 더해진 키: `answer.model`(LLM 답일 때 모델 이름), `answer.ai_estimate_inputs`, `intent.terms`=[{word, hit}](질문의 남은 내용어가 답에 인용된 기록 본문에 있는지 — 찾지 못함이면 전부 false). 질문 기록 다시 열기는 같은 방식으로 `terms`·`counts`(records·matched·shown 숫자)를 복원하되, 권한을 잃어 인용이 줄었으면 숫자를 복원하지 않는다. `ANSWER_JSON`에는 순위 낱말의 '자리 번호'(`rank_idx`)와 숫자 세 개(`counts`)만 더 저장하고 낱말·문장 글은 저장하지 않는다.
