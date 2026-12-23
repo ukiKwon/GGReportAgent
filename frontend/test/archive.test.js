@@ -320,11 +320,11 @@ const SEL = { cite_id: 'c3', kind: 'SELECTION', id: 'SELC~g2b-1~1~1', label: 'iM
 test('kindLabel·chipLabel: 선정 현황·사업계획·참석 현황 이름표(모르는 종류는 \'기록\')', function () {
   assert.strictEqual(archive.kindLabel('SELECTION'), '선정 현황');
   assert.strictEqual(archive.kindLabel('PLAN'), '사업계획');
-  assert.strictEqual(archive.kindLabel('ATTEND'), '참석 현황');
+  assert.strictEqual(archive.kindLabel('ATTEND'), '주요 일정·참석 현황');
   assert.strictEqual(archive.chipLabel(SEL), '선정 현황 · 2026-11-24');   // 출처 종류(author)는 칩 글에서 빠진다
   assert.strictEqual(archive.chipLabel({ kind: 'PLAN', label: '가'.repeat(20), date: '2026-10-01' }), '사업계획 · ' + '가'.repeat(14) + '…');   // 항목 이름은 14자까지
   assert.strictEqual(archive.chipLabel({ kind: 'PLAN', label: '짧은 항목', date: '2026-10-01' }), '사업계획 · 짧은 항목');
-  assert.strictEqual(archive.chipLabel({ kind: 'ATTEND', date: '2026-12-01' }), '참석 현황 · 2026-12-01');
+  assert.strictEqual(archive.chipLabel({ kind: 'ATTEND', date: '2026-12-01' }), '주요 일정·참석 현황 · 2026-12-01');
   assert.strictEqual(archive.chipLabel(CITE), '담당자 메모 · 2026-11-03 · 과장 A');
   assert.ok(archive.chipTitle(SEL).indexOf('iM뱅크 2026-11-24~2029-11-23 · 한국부동산원 · 언론 보도 — 눌러서 원문 보기') === 0);
 });
@@ -459,6 +459,9 @@ test('대표 질문 폴백: 서버 질문이 비면 내장 5개(번호 없음), 
   const h = archive.presetsHtml(archive.FALLBACK_PRESETS);
   assert.strictEqual((h.match(/class="ar-pre"/g) || []).length, 5);
   assert.ok(h.indexOf('대표 질문') > 0 && h.indexOf('data-pid=""') > 0 && h.indexOf('국민연금공단 12월 9일 이사회 회의록') > 0);
+  const qs = archive.FALLBACK_PRESETS.map(function (p) { return p.question; });
+  assert.deepStrictEqual(qs, ['작년 국민연금공단 금고 은행', '국민연금공단 12월 9일 이사회 회의록', '국민연금공단 가산금리 바뀐 거지?', '국민연금공단 금고 배점표', '한국연구재단 올해 사업계획']);
+  assert.strictEqual(new Set(qs).size, qs.length, '중복 없음');
 });
 
 test('대표 질문 화면: 서버 presets 실패·빈 목록이어도 내장 대표 질문이 빈 대화 위에 보이고, 꺼짐이면 숨김', async function () {
@@ -514,7 +517,10 @@ test('panelHtml: 모르는 단계 코드·빈 값은 줄 자체를 그리지 않
 test('detailTarget: 제안 준비 상세 / 이사회 회의록 / 그 밖은 null', function () {
   assert.deepStrictEqual(archive.detailTarget({ screen: 'prep_detail', bid_case_id: 'bc-1', step_cd: 'PT' }), { type: 'prep', bid: 'bc-1', step: 'PT' });
   assert.deepStrictEqual(archive.detailTarget({ screen: 'board_minutes', minutes_id: 7 }), { type: 'board', minutes: '7' });
-  [null, undefined, {}, { screen: 'prep_detail' }, { screen: 'board_minutes' }, { screen: 'evil', bid_case_id: 'x' }, 'x'].forEach(function (l) { assert.strictEqual(archive.detailTarget(l), null, JSON.stringify(l)); });
+  assert.deepStrictEqual(archive.detailTarget({ screen: 'event_schedule', bid_case_id: 'bc-1', event_cd: 'PT' }), { type: 'event', bid: 'bc-1', ev: 'PT' });
+  assert.strictEqual(archive.detailTarget({ screen: 'event_schedule', bid_case_id: 'bc-1' }), null);
+  assert.strictEqual(archive.detailTarget({ screen: 'event_schedule', event_cd: 'PT' }), null);
+  [null, undefined, {}, { screen: 'prep_detail' }, { screen: 'board_minutes' }, { screen: 'event_schedule' }, { screen: 'evil', bid_case_id: 'x' }, 'x'].forEach(function (l) { assert.strictEqual(archive.detailTarget(l), null, JSON.stringify(l)); });
 });
 
 test('panelStateHtml: 불러오는 중·오류 문구(이스케이프)', function () {

@@ -14,7 +14,7 @@
   archive.NOT_FOUND_TEXT = '기록에서 찾지 못했습니다.';
   archive.HIDDEN_TEXT = '찾을 수 없습니다. 기록이 없거나 지금 열 수 없는 기록입니다.';   // 권한 밖·없음·기능 꺼짐 모두 같은 문구(없는 것처럼)
 
-  const KIND_LABEL = { MEMO: '담당자 메모', MINUTES: '이사회 회의록', SELECTION: '선정 현황', PLAN: '사업계획', ATTEND: '참석 현황' };
+  const KIND_LABEL = { MEMO: '담당자 메모', MINUTES: '이사회 회의록', SELECTION: '선정 현황', PLAN: '사업계획', ATTEND: '주요 일정·참석 현황' };
   archive.KIND_LABEL = Object.freeze(KIND_LABEL);
   // 단계 이름표(서버 stage_cd) — exechome.STEP_LABEL 과 같은 말. 모르는 코드는 보이지 않는다(지어내지 않는다).
   const STAGE_LABEL = { START: '담당자 지정', NOTICE_CHECK: '입찰공고확인', INST_ANALYSIS: '기관 정보 분석', PROFIT: '수익성분석', FIN_COMMITTEE: '금리승인',
@@ -617,7 +617,7 @@
     }).join('');
   };
   // 서버 대표 질문이 비었거나 실패했을 때 화면에 내장한 기본 대표 질문(번호 없음 — 서버로 preset_id 를 보내지 않는다).
-  archive.FALLBACK_PRESETS = ['작년 국민연금공단 금고 은행', '국민연금공단 12월 9일 이사회 회의록', '국민연금공단 이사회에서 금리 얘기', '국민연금공단 가산금리 바뀐 거지?', '국민연금공단 이사회 출연금']
+  archive.FALLBACK_PRESETS = ['작년 국민연금공단 금고 은행', '국민연금공단 12월 9일 이사회 회의록', '국민연금공단 가산금리 바뀐 거지?', '국민연금공단 금고 배점표', '한국연구재단 올해 사업계획']
     .map(function (q) { return { local: true, question: q }; });
 
   // ── 오른쪽 패널 ─────────────────────────────────────────────────────
@@ -626,6 +626,7 @@
     if (!l || typeof l !== 'object') return null;
     if (l.screen === 'prep_detail' && l.bid_case_id) return { type: 'prep', bid: String(l.bid_case_id), step: str(l.step_cd) };
     if (l.screen === 'board_minutes' && l.minutes_id != null && l.minutes_id !== '') return { type: 'board', minutes: String(l.minutes_id) };
+    if (l.screen === 'event_schedule' && l.bid_case_id && l.event_cd) return { type: 'event', bid: String(l.bid_case_id), ev: String(l.event_cd) };
     return null;
   };
 
@@ -1186,6 +1187,7 @@
     if (!t) return;
     let ok = false;
     if (t.type === 'prep') ok = !!(root.prep && root.prep.openCase && root.prep.openCase(t.bid));
+    else if (t.type === 'event') ok = !!(root.app && root.app.openNavItem && root.nav && root.app.openNavItem(root.nav.EXEC_EVENTS_ID));
     else ok = !!(root.app && root.app.openNavItem && root.nav && root.app.openNavItem(root.nav.BOARD_ID));
     if (!ok) msg('기관 상세를 열 권한이 없습니다.', true);
   }
