@@ -17,6 +17,7 @@ import com.kbstar.kgi.ggreport.web.service.ArchiveLlmDetailOut;
 import com.kbstar.kgi.ggreport.web.service.ArchiveLlmOut;
 import com.kbstar.kgi.ggreport.web.service.ArchiveSearchService;
 import com.kbstar.kgi.ggreport.web.service.ScriptDraftService;
+import com.kbstar.kgi.ggreport.web.support.EventSchedSeed;
 import com.kbstar.kgi.ggreport.web.support.PrepOpenApprovalSwitch;
 import com.kbstar.kgi.ggreport.web.support.TestGoals;
 import com.kbstar.kgi.ggreport.web.support.Times;
@@ -36,6 +37,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
+import javax.sql.DataSource;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -85,6 +87,7 @@ public class ArchiveApiTest {
 
     @Autowired private MockMvc mockMvc;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private DataSource dataSource;
     @Autowired private ArchiveSettings settings;
     @Autowired private MinutesSettings minutesSettings;
     @Autowired private PrepOpenApprovalSwitch openApproval;
@@ -176,12 +179,17 @@ public class ArchiveApiTest {
     /** 담당자 메모 두 건이 든 승인안 1번(개정 1). 담당 = MEMBER2. */
     private String memoFixture() throws Exception {
         String bid = opened();
+        seedMemos(bid);
+        return bid;
+    }
+
+    /** 담당자 메모 두 건이 든 승인안 1번(개정 1)을 주어진 건에 붙인다(옛 memoFixture 의 INSERT 를 그대로). */
+    private void seedMemos(String bid) {
         jdbc.update("INSERT INTO BID_PREP_CMT_SET (BID_CASE_ID, STEP_CD, SET_NO, REV_NO, CHANGE_CD, SET_NAME, DELETED_YN, ROW_CNT, ACTOR_EMP_NO,"
                 + " ACTOR_NAME, EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT) VALUES (?, ?, 1, 1, 'CREATE', '시험 승인안', 0, 0, ?, 'x', 0,"
                 + " 'prep_detail', 'x', 0, ?)", bid, FIN, MEMBER2, Times.nowIso());
         memo(bid, 1, MEMO1);
         memo(bid, 2, MEMO2);
-        return bid;
     }
 
     private void memo(String bid, int no, String t) {
@@ -2674,5 +2682,173 @@ public class ArchiveApiTest {
         간격_상태를_비운다();
         JsonNode why = ask(MEMBER2, "서울특별시 노원구 가산금리 왜 바뀌었어");   // '왜' 질문은 예/아니오형이 아니다
         assertFalse(section(why, "REASON").path("lines").get(0).path("text").asText().startsWith("바뀐 기록은"));
+    }
+
+    // ── NEXT 233 1b·226 — 일정(ATTEND) API 시험 A·C·D·G·H (시드는 EventSchedSeed = EventScheduleApiTest 의 준비·planPt·saveOk) ──
+
+    private static final String FINANCE = "1857403";     // 예산팀(재무) 가상 사번(009 시드) — 메모·회의록을 읽지 않는 역할(NEXT 226)
+    private static final String IT_MEMBER = "4482971";   // 전산팀 대리(L01 T_IT_LOCAL)
+    private static final String DESIGNER = "7130526";    // 디자이너(L01 D_INST_SALES)
+    private static final String PLACE = "[시연 가상] 시험 대회의실";
+    private static final String EVENT_MEMO = "가상 일정 메모 비공개";
+    private static final String ATTEND_BODY = "{\"question\":\"일정 장소 알려줘\"}";
+
+    private static String attendDay() {
+        return LocalDate.parse(Times.todayKst()).plusDays(10).toString();
+    }
+
+    private static String attnKey(String bid) {
+        return "ATTN~" + bid + "~PT~" + attendDay().replace("-", "") + "~1";
+    }
+
+    /** 영업팀 MEMBER 가 담당인 건 + PT 일정(예정일 오늘+10, 개정 1). 조직 표를 켜므로 시험은 끝에 flushCache 를 부른다(finally). */
+    private String attendFixture() throws Exception {
+        EventSchedSeed.orgOn(jdbc, dataSource, mockMvc);
+        String bid = EventSchedSeed.openCase(mockMvc, jdbc, INST, MEMBER);
+        EventSchedSeed.planDate(mockMvc, bid, MEMBER, "PT", attendDay());
+        EventSchedSeed.saveEvent(mockMvc, bid, MEMBER, "PT", "14:00", PLACE, "ATTEND", "UNSET", "ATTEND",
+                new String[]{"D_INST_SALES", "D_INST_IT"}, EVENT_MEMO, 0);
+        return bid;
+    }
+
+    private static boolean cited(JsonNode body, String id) {
+        for (JsonNode c : body.path("citations")) {
+            if (id.equals(c.path("id").asText())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // A — 일정 질문은 ATTN 조각을 인용하고 감사에 ATTEND 로 남는다
+    @Test
+    public void 일정_장소_질문은_일정_조각을_인용하고_감사에_ATTEND로_남는다_233_1b_A() throws Exception {
+        String bid = attendFixture();
+        try {
+            MvcResult res = search(MEMBER, ATTEND_BODY);
+            assertEquals(text(res), 200, status(res));
+            JsonNode b = json(res);
+            String key = attnKey(bid);
+            assertTrue(text(res), cited(b, key));
+            for (JsonNode c : b.path("citations")) {
+                if (key.equals(c.path("id").asText())) {
+                    assertEquals("ATTEND", c.path("kind").asText());
+                }
+            }
+            assertFalse("일정 메모는 응답에 없다", text(res).contains(EVENT_MEMO));
+            String qid = b.path("query_id").asText();
+            assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_QUERY_CITE WHERE QUERY_ID=? AND KIND_CD='ATTEND' AND REF_KEY=?", qid, key));
+            assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='CITE' AND REF_KEY=? AND QUERY_ID=?", key, qid));
+            assertTrue(jdbc.queryForObject("SELECT F_KINDS FROM ARCHIVE_QUERY WHERE QUERY_ID=?", String.class, qid).contains("ATTEND"));
+        } finally {
+            EventSchedSeed.flushCache(mockMvc);
+        }
+    }
+
+    // C — 재무·관리자·전산·디자이너는 일정도 0건(존재를 숨김)
+    @Test
+    public void 재무_관리자_전산_디자이너는_일정_질문에도_0건이다_233_1b_C() throws Exception {
+        String bid = attendFixture();
+        try {
+            String key = attnKey(bid);
+            for (String emp : new String[]{FINANCE, ADMIN, IT_MEMBER, DESIGNER}) {
+                간격_상태를_비운다();
+                MvcResult r = search(emp, ATTEND_BODY);
+                if (status(r) == 200) {
+                    JsonNode b = json(r);
+                    String mode = b.path("answer").path("mode").asText();
+                    assertTrue(emp + " " + mode, "NOT_FOUND".equals(mode) || "NO_HISTORY".equals(mode));
+                    assertEquals(emp, 0, b.path("counts").path("records").asInt());
+                    assertEquals(emp, 0, b.path("citations").size());
+                    assertFalse(emp, text(r).contains("ATTN~"));
+                    assertFalse(emp, text(r).contains(PLACE));
+                } else {
+                    assertTrue(emp + " " + status(r), status(r) == 403 || status(r) == 401);   // 메뉴 권한이 없으면 관문에서 막힌다
+                }
+                int p = status(read("/archive/records/" + key, emp, "cite_open"));
+                assertTrue(emp + " " + p, p == 404 || p == 403);
+            }
+        } finally {
+            EventSchedSeed.flushCache(mockMvc);
+        }
+    }
+
+    // D — 패널: 볼 수 있는 사람 200 + 화면 링크, 못 보는 사람 404, 형식 오류 404 + REF_KEY 없음
+    @Test
+    public void 일정_인용_패널은_보는_사람만_열리고_형식이_틀린_키는_번호를_감사에_남기지_않는다_233_1b_D() throws Exception {
+        String bid = attendFixture();
+        try {
+            String key = attnKey(bid);
+            MvcResult ok = read("/archive/records/" + key, MEMBER, "cite_open");
+            assertEquals(text(ok), 200, status(ok));
+            JsonNode b = json(ok);
+            assertEquals("ATTEND", b.path("kind").asText());
+            assertFalse(b.path("confidential").asBoolean());
+            assertEquals("event_schedule", b.path("detail_link").path("screen").asText());
+            assertEquals(bid, b.path("detail_link").path("bid_case_id").asText());
+            assertFalse(text(ok).contains(EVENT_MEMO));
+
+            MvcResult hidden = read("/archive/records/" + key, FINANCE, "cite_open");
+            assertEquals(404, status(hidden));
+            assertTrue(count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='RECORD_OPEN' AND OUTCOME='HIDDEN' AND REF_KEY=?", key) >= 1);
+
+            int hiddenBefore = count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='RECORD_OPEN' AND OUTCOME='HIDDEN' AND REF_KEY IS NULL");
+            String[] bad = {"ATTN~" + bid + "~PT~20251301~1", "ATTN~" + bid + "~XX~0~1", "ATTN~x~PT~2026~1"};
+            for (String id : bad) {
+                assertEquals(id, 404, status(read("/archive/records/" + id, MEMBER, "cite_open")));
+            }
+            assertEquals(hiddenBefore + bad.length, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='RECORD_OPEN' AND OUTCOME='HIDDEN' AND REF_KEY IS NULL"));
+        } finally {
+            EventSchedSeed.flushCache(mockMvc);
+        }
+    }
+
+    // G — 회귀: 종류 없는 기존 질문에는 일정이 섞이지 않고 건수도 같다
+    @Test
+    public void 종류_낱말이_없는_기존_질문에는_일정_조각이_들지_않는다_233_1b_G() throws Exception {
+        String bid = attendFixture();
+        try {
+            seedMemos(bid);
+            JsonNode b = searchOk(MEMBER, "{\"question\":\"기준금리 확정\"}");
+            assertFalse(cited(b, attnKey(bid)));
+            for (JsonNode c : b.path("citations")) {
+                assertNotEquals("ATTEND", c.path("kind").asText());
+            }
+            assertEquals("메모 두 건만 센다 — 일정 조각은 풀에 들지 않았다", 2, b.path("counts").path("records").asInt());
+        } finally {
+            EventSchedSeed.flushCache(mockMvc);
+        }
+    }
+
+    // H — 226: 재무가 그 건의 활성 담당이어도(이력 확인 스위치 꺼짐) 메모·회의록은 0건
+    @Test
+    public void 재무가_활성_담당이어도_이력_확인이_꺼져_있어도_메모와_회의록은_0건이다_226_H() throws Exception {
+        String bid = attendFixture();
+        try {
+            seedMemos(bid);
+            EventSchedSeed.assign(jdbc, bid, FINANCE, MEMBER);
+            long minutes = minutesFixture(bid, FINANCE);   // 자기 등록(UPLOADER 경로)도 막혀야 한다
+            EventSchedSeed.flushCache(mockMvc);
+            ReflectionTestUtils.setField(settings, "historyGate", false);
+            JsonNode control = searchOk(MEMBER, "{\"question\":\"기준금리 확정 메모\"}");
+            assertTrue("대조: 같은 건을 영업 담당은 메모를 본다(시드가 살아 있다는 증거)", control.path("counts").path("records").asInt() >= 1);
+            for (String body : new String[]{"{\"question\":\"기준금리 확정 메모\"}", "{\"question\":\"출연금 한도 회의록\"}"}) {
+                간격_상태를_비운다();
+                MvcResult r = search(FINANCE, body);
+                if (status(r) == 200) {
+                    assertEquals(body, "NOT_FOUND", json(r).path("answer").path("mode").asText());
+                    assertEquals(body, 0, json(r).path("counts").path("records").asInt());
+                    assertEquals(body, 0, json(r).path("citations").size());
+                } else {
+                    assertEquals(body, 403, status(r));
+                }
+            }
+            int p = status(read("/archive/records/" + ref(bid, 1), FINANCE, "cite_open"));
+            assertTrue("" + p, p == 404 || p == 403);
+            int q = status(read("/archive/records/MINU~" + minutes + "~1", FINANCE, "cite_open"));
+            assertTrue("" + q, q == 404 || q == 403);
+        } finally {
+            EventSchedSeed.flushCache(mockMvc);
+        }
     }
 }
