@@ -169,11 +169,107 @@ public class ArchiveQueryIntentTest {
     }
 
     @Test
-    public void 주거래가_들어오면_선정_종류이고_참석_종류는_이번_단계에_없다() {
+    public void 주거래_참석자는_선정과_참석_종류다() {
         ArchiveQueryIntent.Intent it = read("우리 주거래 참석자");
-        assertEquals(new LinkedHashSet<String>(Collections.singletonList("SELECTION")), it.kinds);
-        assertFalse(ArchiveQueryIntent.KINDS.contains("ATTEND"));
+        assertEquals(new LinkedHashSet<String>(Arrays.asList("SELECTION", "ATTEND")), it.kinds);
+        assertFalse("본문 거르기 종류에는 ATTEND 가 없다", ArchiveQueryIntent.KINDS.contains("ATTEND"));
         assertEquals(Arrays.asList("MEMO", "MINUTES", "SELECTION", "PLAN"), ArchiveQueryIntent.KINDS);
+        assertEquals(Arrays.asList("MEMO", "MINUTES", "SELECTION", "PLAN", "ATTEND"), ArchiveQueryIntent.ALL_KINDS);
+    }
+
+    @Test
+    public void 협약식_장소는_참석_종류만이고_금고_협약이_아니다() {
+        assertEquals(new LinkedHashSet<String>(Collections.singletonList("ATTEND")), read("한국부동산원 협약식 장소").kinds);
+        assertEquals(new LinkedHashSet<String>(Arrays.asList("MINUTES", "ATTEND")), read("서울특별시 노원구 이사회 일정").kinds);
+    }
+
+    @Test
+    public void 일정_낱말은_단순_포함이_아니다_일정_비율_일정액은_참석_종류가_아니다_security_12_23() {
+        assertFalse(read("서울특별시 노원구 출연금 일정 비율").kinds.contains("ATTEND"));
+        assertFalse(read("서울특별시 노원구 일정액 출연").kinds.contains("ATTEND"));
+        assertFalse(read("서울특별시 노원구 일정한 금액").kinds.contains("ATTEND"));
+        assertFalse(read("서울특별시 노원구 일정하게 낸다").kinds.contains("ATTEND"));
+        assertFalse(read("서울특별시 노원구 일정비 얼마").kinds.contains("ATTEND"));
+        assertFalse(read("서울특별시 노원구 일정 부분 출연").kinds.contains("ATTEND"));
+        assertFalse(read("서울특별시 노원구 일정 수준 이상").kinds.contains("ATTEND"));
+        assertFalse(read("서울특별시 노원구 일정 금액 이상").kinds.contains("ATTEND"));
+        assertFalse(read("서울특별시 노원구 일정 기간 동안").kinds.contains("ATTEND"));
+        assertTrue(read("서울특별시 노원구 일정 알려줘").kinds.contains("ATTEND"));
+        assertTrue(read("서울특별시 노원구 일정은 언제야").kinds.contains("ATTEND"));
+    }
+
+    @Test
+    public void 종류_저장값은_참석을_질문에서_읽었을_때만_넣고_5종도_40자_안이다() {
+        ArchiveQueryIntent.Intent it = read("서울특별시 노원구 이사회 일정");
+        assertEquals("MINUTES,ATTEND", it.kindsCsv());
+        assertEquals("MEMO,MINUTES,SELECTION,PLAN", read("서울특별시 노원구 금리").kindsCsv());
+        ArchiveQueryIntent.Intent all = read("서울특별시 노원구 금리");
+        all.kinds.addAll(ArchiveQueryIntent.ALL_KINDS);
+        assertEquals("MEMO,MINUTES,SELECTION,PLAN,ATTEND", all.kindsCsv());
+        assertTrue(all.kindsCsv().length() <= 40);
+    }
+
+    @Test
+    public void 이어받기는_앞_질의의_ATTEND_종류를_잇는다() throws Exception {
+        com.fasterxml.jackson.databind.JsonNode st = new com.fasterxml.jackson.databind.ObjectMapper()
+                .readTree("{\"institution_ids\":[\"kuk-1\"],\"kinds\":[\"ATTEND\"]}");
+        ArchiveQueryIntent.Intent it = ArchiveQueryIntent.read("그럼", TODAY, null, Collections.<InstNameMatcher.Row>emptyList());
+        withDict().inherit(it, st, null, true);
+        assertEquals(Collections.singleton("ATTEND"), it.kinds);
+    }
+
+    @Test
+    public void 일정_조회_창은_366일_이하이고_빈틈이_없다() {
+        List<String[]> one = ArchiveSearchService.attendWindows(null, null, "2026-12-23");
+        assertEquals(1, one.size());
+        assertEquals("2026-04-22", one.get(0)[0]);
+        assertEquals("2027-04-22", one.get(0)[1]);
+        List<String[]> many = ArchiveSearchService.attendWindows("2022-01-01", "2026-12-31", "2026-12-23");
+        assertTrue(many.size() <= ArchiveSearchService.ATTEND_WINDOWS);
+        for (int i = 0; i < many.size(); i++) {
+            long days = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.parse(many.get(i)[0]), LocalDate.parse(many.get(i)[1]));
+            assertTrue(days <= 366);
+            if (i > 0) {
+                assertEquals("빈틈 없이 이어진다", LocalDate.parse(many.get(i)[1]).plusDays(1), LocalDate.parse(many.get(i - 1)[0]));
+            }
+        }
+        assertEquals("2022-01-01", many.get(many.size() - 1)[0]);
+    }
+
+    @Test
+    public void 일정_인용_키는_형식과_행사_날짜를_검사하고_그대로_되돌린다() {
+        assertNull(ArchiveSearchService.parseRef("ATTN~b1~BOARD~20251301~1"));
+        assertNull(ArchiveSearchService.parseRef("ATTN~b1~XX~0~1"));
+        String ev = EventSchedules.EVENTS.get(0);
+        String key = "ATTN~b1~" + ev + "~20251231~2";
+        ArchiveSearchService.Ref r = ArchiveSearchService.parseRef(key);
+        assertEquals("ATTEND", r.kind());
+        assertEquals(key, r.id());
+        assertEquals("ATTN~b1~" + ev + "~0~0", ArchiveSearchService.parseRef("ATTN~b1~" + ev + "~0~0").id());
+    }
+
+    @Test
+    public void 일정_줄은_칸_제한이면_빠지고_메모는_조각에_싣지_않는다() {
+        String ev = EventSchedules.EVENTS.get(0);
+        java.util.Map<String, Object> m = new java.util.HashMap<String, Object>();
+        m.put("bid_case_id", "b1");
+        m.put("institution_id", "nowon");
+        m.put("institution_name", "서울특별시 노원구");
+        m.put("event_cd", ev);
+        m.put("plan_date", "2026-12-30");
+        m.put("base_rev", 1);
+        m.put("place", "본점 회의실");
+        m.put("memo", "내부 비밀 메모");
+        m.put("assignee_names", Collections.singletonList("홍길동"));
+        m.put("in_scope", Boolean.FALSE);
+        assertNull(ArchiveSearchService.attendRec(m));
+        m.put("in_scope", Boolean.TRUE);
+        ArchiveSearchService.Rec x = ArchiveSearchService.attendRec(m);
+        assertEquals("ATTEND", x.kind);
+        assertEquals("ATTN~b1~" + ev + "~20261230~1", x.id);
+        assertTrue(x.text.contains("본점 회의실"));
+        assertFalse(x.text.contains("내부 비밀 메모"));
+        assertFalse(x.text.contains("홍길동"));
     }
 
     @Test

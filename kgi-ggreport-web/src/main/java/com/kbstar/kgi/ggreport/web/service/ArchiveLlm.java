@@ -1058,6 +1058,9 @@ public class ArchiveLlm {
         if ("PLAN".equals(kind)) {
             return "사업계획";
         }
+        if ("ATTEND".equals(kind)) {
+            return "주요 일정·참석";
+        }
         return "기록";
     }
 }

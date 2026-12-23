@@ -243,6 +243,13 @@ public class CaseHistoryService {
         return V_EXT.equals(viewerOf(me));
     }
 
+    /** 아카이브가 메모·회의록을 읽지 않는 사람(NEXT 226, 화면규칙 아카이브 30행) — 전산·디자이너(V_EXT) + 제안 준비이력 탭을 못 보는 사람(재무·관리자·그 밖, viewerOf==null).
+     *  이력 확인 스위치·질문 모양과 관계없이 서버 규칙. ⚠️ 역할은 X-Emp-No 자기신고 계정의 값이다 — 실수 방지이지 사칭 방지가 아니다. */
+    static boolean noPrepRecords(SysUser me) {
+        String v = viewerOf(me);
+        return v == null || V_EXT.equals(v);
+    }
+
     /**
      * ① 끝난 건 = {@link #hasPrepHistory} 와 같은 목록 판정(제안 준비이력 화면과 같은 범위) → ENDED.
      * ② 아니면 그 기관의 진행 중 목표 건(PrepMapper.selectActiveCaseIdsByInstitution — 기존 문장, ORIGIN_CD=GOAL·활성 상태 목록 재사용, 새 SQL 없음) 중

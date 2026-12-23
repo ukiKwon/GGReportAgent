@@ -102,6 +102,25 @@ public class ArchiveSearchService {
     private static final Pattern REF_MIN = Pattern.compile("(MINU|MINI)~([0-9]{1,9})~([0-9]{1,9})");
     private static final Pattern REF_SELC = Pattern.compile("SELC~([A-Za-z0-9_-]{1,64})~([0-9]{1,9})~([0-9]{1,9})");
     private static final Pattern REF_PLAN = Pattern.compile("PLAN~([0-9]{1,12})");
+    /** 주요 일정·참석(NEXT 233 1-b) — 건~행사~예정일(yyyyMMdd, 날짜 없음 0)~일정 개정. 예정일·개정이 바뀌면 옛 인용은 숨는다(SELC 와 같은 규칙). */
+    private static final Pattern REF_ATTN = Pattern.compile("ATTN~([A-Za-z0-9_-]{1,64})~([A-Z_]{1,20})~([0-9]{8}|0)~([0-9]{1,9})");
+    static final String ATTEND = ArchiveQueryIntent.ATTEND;
+    /** 한 질문의 일정 줄 상한(권한 통과 뒤 센다, L-1)·기간 창 수 상한(창 하나 = 행사별 일정 목록 최대 366일). 설정 키 아님. */
+    static final int ATTEND_CAP = 500;
+    static final int ATTEND_WINDOWS = 6;
+    private static final Map<String, String> ATTEND_WORD = new HashMap<String, String>();
+    private static final Map<String, String> EVENT_STATUS_WORD = new HashMap<String, String>();
+    static {
+        ATTEND_WORD.put(EventSchedules.ATTEND, "참석");
+        ATTEND_WORD.put(EventSchedules.ABSENT, "불참");
+        ATTEND_WORD.put(EventSchedules.PENDING, "대기");
+        ATTEND_WORD.put(EventSchedules.ATTEND_UNSET, "미정");
+        EVENT_STATUS_WORD.put(EventSchedules.ST_SCHEDULED, "예정");
+        EVENT_STATUS_WORD.put(EventSchedules.ST_PAST, "지난 일정");
+        EVENT_STATUS_WORD.put(EventSchedules.ST_TBD, "날짜 미정");
+        EVENT_STATUS_WORD.put(EventSchedules.ST_UNSET, "날짜 미입력");
+        EVENT_STATUS_WORD.put(EventSchedules.ST_CANCELLED, "취소");
+    }
     private static final Set<String> MEMO_STEPS = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(
             PrepSteps.FIN_COMMITTEE, PrepSteps.BIZ_COMMITTEE, PrepSteps.RATE_PRE)));
     /** 기관 정보 열람 메뉴 — BankContractController·InstitutionPlanController 와 같은 키(금고 약정·사업계획 열람 판정). */
@@ -120,6 +139,7 @@ public class ArchiveSearchService {
     private final ArchiveQueryIntent intent;
     private final CaseHistoryService history;
     private final ArchiveAiJobs aiJobs;
+    private final ExecHomeService events;
     private ArchiveLlm llm;  // final 이 아닌 것은 시험이 가짜 클라이언트를 낀 ArchiveLlm 으로 바꿔 끼우기 위해서다(@MockBean 은 컨텍스트를 쪼갠다)
     private final ObjectMapper om = new ObjectMapper();
     private final Map<String, Long> lastSearch = new ConcurrentHashMap<String, Long>();
@@ -131,7 +151,8 @@ public class ArchiveSearchService {
                           PrepService prep, ArchiveRecorder recorder, ArchiveDemoAnswers demo,
                           ArchiveSettings settings, MinutesSettings minutesSettings,
                           PermissionService perms, ArchiveQueryIntent intent, ArchiveLlm llm, CaseHistoryService history,
-                          ArchiveAiJobs aiJobs) {
+                          ArchiveAiJobs aiJobs, ExecHomeService events) {
+        this.events = events;
         this.aiJobs = aiJobs;
         this.llm = llm;
         this.history = history;
@@ -272,6 +293,7 @@ public class ArchiveSearchService {
         int contractNo;    // SELC
         int revNo;         // SELC
         long itemId;       // PLAN
+        String ymd;        // ATTN — 예정일 yyyyMMdd 또는 "0"(bid·step=행사·no=일정 개정을 함께 쓴다)
 
         boolean isMinutes() {
             return "MINU".equals(type) || "MINI".equals(type);
@@ -284,6 +306,9 @@ public class ArchiveSearchService {
             if ("SELC".equals(type)) {
                 return "SELC~" + instId + "~" + contractNo + "~" + revNo;
             }
+            if ("ATTN".equals(type)) {
+                return "ATTN~" + bid + "~" + step + "~" + ymd + "~" + no;
+            }
             if ("PLAN".equals(type)) {
                 return "PLAN~" + itemId;
             }
@@ -291,7 +316,7 @@ public class ArchiveSearchService {
         }
 
         String kind() {
-            return "MEMO".equals(type) ? "MEMO" : "SELC".equals(type) ? "SELECTION" : "PLAN".equals(type) ? "PLAN" : "MINUTES";
+            return "MEMO".equals(type) ? "MEMO" : "SELC".equals(type) ? "SELECTION" : "PLAN".equals(type) ? "PLAN" : "ATTN".equals(type) ? ATTEND : "MINUTES";
         }
     }
 
@@ -306,8 +331,11 @@ public class ArchiveSearchService {
     final class Ctx {
         final SysUser me;
         final boolean minutesOk;
-        /** 제안서 작업 역할(전산·디자이너) — 이력 확인·설정·본문 institution_id 와 관계없이 메모·회의록을 읽지 않는다(security M-1·M-2, 사용자 12-21). */
+        /** 메모·회의록을 읽지 않는 사람 — 전산·디자이너 + 재무·관리자·그 밖(제안 준비이력 탭을 못 보는 역할, NEXT 226). 검색 풀·기록 열기·다시 열기·예시 질문 모두 이 값을 지난다(security M-1·M-2, 사용자 12-21). */
         final boolean ext;
+        private Boolean attendOk;
+        private final Map<String, List<Rec>> attendRuns = new HashMap<String, List<Rec>>();
+        boolean attendTruncated;
         private final Map<String, Boolean> see = new HashMap<String, Boolean>();
         private final Map<Long, MinutesDoc> docs = new HashMap<Long, MinutesDoc>();
         private final Map<Long, BoardMinutes> heads = new HashMap<Long, BoardMinutes>();
@@ -320,7 +348,7 @@ public class ArchiveSearchService {
         Ctx(SysUser me, boolean minutesOk) {
             this.me = me;
             this.minutesOk = minutesOk;
-            this.ext = CaseHistoryService.isExt(me);
+            this.ext = CaseHistoryService.noPrepRecords(me);
         }
 
         /** 기관 정보 열람(map 메뉴) — 금고 약정·사업계획 열람 판정. 한 요청에 한 번만 묻는다. */
@@ -329,6 +357,50 @@ public class ArchiveSearchService {
                 mapOk = Boolean.valueOf(perms.canView(me.getEmpNo(), MAP_MENU));
             }
             return mapOk.booleanValue();
+        }
+
+        /** 행사별 일정 목록을 볼 수 있는가 — 원 화면과 같은 판정(EventSchedules.manageViewer). 한 요청에 한 번. */
+        boolean attendOk() {
+            if (attendOk == null) {
+                attendOk = Boolean.valueOf(EventSchedules.manageViewer(me));
+            }
+            return attendOk.booleanValue();
+        }
+
+        /**
+         * 한 기간(≤366일)의 일정 줄 — 원 화면 목록(ExecHomeService.manageEvents)을 그대로 불러 판정·보는 범위·관심 건 제외를 다시 쓰지 않는다.
+         * 칸 제한 줄(in_scope=false)은 넣지 않는다(원 화면보다 넓어지지 않게). 실패는 빈 목록 — '없음'과 같은 모양, 로그는 예외 종류만.
+         * 같은 요청 안에서는 기간별로 캐시한다(다시 열기·패널이 원 화면 목록을 여러 번 만들지 않게 — security 12-23).
+         */
+        List<Rec> attendRows(String from, String to) {
+            String key = from + "~" + to;
+            List<Rec> l = attendRuns.get(key);
+            if (l != null) {
+                return l;
+            }
+            l = new ArrayList<Rec>();
+            if (attendOk()) {
+                try {
+                    ExecHomeService.Result res = events.manageEvents(me, from, to);
+                    if (Boolean.TRUE.equals(res.body.get("truncated"))) {
+                        attendTruncated = true;
+                    }
+                    Object rows = res.body.get("rows");
+                    if (rows instanceof List) {
+                        for (Object o : (List<?>) rows) {
+                            Rec x = o instanceof Map ? attendRec((Map<?, ?>) o) : null;
+                            if (x != null) {
+                                l.add(x);
+                            }
+                        }
+                    }
+                } catch (RuntimeException e) {
+                    LOG.warn("archive attend read fail {}", e.getClass().getSimpleName());
+                    l = new ArrayList<Rec>();
+                }
+            }
+            attendRuns.put(key, l);
+            return l;
         }
 
         /** 한 기관의 살아 있는 금고 약정 줄(TERM_TO 내림차순). map 권한이 없으면 빈 목록. */
@@ -419,6 +491,18 @@ public class ArchiveSearchService {
             if (r == null) {
                 return null;
             }
+            if ("ATTN".equals(r.type)) {   // 지금 권한으로 원 화면 목록을 다시 불러 같은 키(예정일·개정 포함)만 — 바뀐 줄은 숨는다
+                // 예정일이 든 키는 그 해 창(≤366일)으로 — 같은 요청의 attendRuns 캐시로 호출 수가 연도 수 이하가 된다(security 12-23). 날짜 없는 키는 기본 창.
+                String[] w = "0".equals(r.ymd) ? EventSchedules.range(null, null, Times.todayKst())
+                        : new String[]{r.ymd.substring(0, 4) + "-01-01", r.ymd.substring(0, 4) + "-12-31"};
+                String want = r.id();
+                for (Rec x : attendRows(w[0], w[1])) {
+                    if (want.equals(x.id)) {
+                        return x;
+                    }
+                }
+                return null;
+            }
             if ("MEMO".equals(r.type)) {
                 for (Rec x : set(r.bid, r.step, r.setNo)) {
                     if (x.no == r.no) {
@@ -466,6 +550,10 @@ public class ArchiveSearchService {
 
         /** 같은 묶음(승인안·회의록 발언 목록·요약 목록)의 번호 순 목록. 대상이 없으면 null. */
         List<Rec> siblings(Ref r) {
+            if ("ATTN".equals(r.type)) {
+                Rec t = find(r);   // 같은 요청 캐시라 같은 객체 — indexOf 가 맞는다. 앞뒤 기록은 없다
+                return t == null ? null : Collections.singletonList(t);
+            }
             if ("MEMO".equals(r.type)) {
                 return set(r.bid, r.step, r.setNo);
             }
@@ -618,6 +706,19 @@ public class ArchiveSearchService {
             Ref r = new Ref();
             r.type = "PLAN";
             r.itemId = Long.parseLong(m.group(1));
+            return r;
+        }
+        m = REF_ATTN.matcher(id);
+        if (m.matches()) {
+            if (!EventSchedules.EVENTS.contains(m.group(2)) || (!"0".equals(m.group(3)) && ymdIso(m.group(3)) == null)) {
+                return null;
+            }
+            Ref r = new Ref();
+            r.type = "ATTN";
+            r.bid = m.group(1);
+            r.step = m.group(2);
+            r.ymd = m.group(3);
+            r.no = Integer.parseInt(m.group(4));
             return r;
         }
         return null;
@@ -847,6 +948,109 @@ public class ArchiveSearchService {
         return x;
     }
 
+    static String ymdIso(String ymd) {
+        if (ymd == null || ymd.length() != 8) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(ymd.substring(0, 4) + "-" + ymd.substring(4, 6) + "-" + ymd.substring(6, 8)).toString();
+        } catch (DateTimeParseException e) {
+            return null;
+        }
+    }
+
+    private static String attStr(Object o) {
+        return o instanceof String && !((String) o).trim().isEmpty() ? ((String) o).trim() : null;
+    }
+
+    private static String word(Map<String, String> w, Object code) {
+        String v = code instanceof String ? w.get(code) : null;
+        return v == null ? "미정" : v;
+    }
+
+    /** 행사별 일정 한 줄 → 조각. 서버 값만(시각·장소·참석 코드·부서 이름). 일정 메모·담당자 이름·저장자는 싣지 않는다. 칸 제한 줄은 null. */
+    static Rec attendRec(Map<?, ?> m) {
+        if (!Boolean.TRUE.equals(m.get("in_scope"))) {
+            return null;
+        }
+        String bid = attStr(m.get("bid_case_id"));
+        String ev = attStr(m.get("event_cd"));
+        String inst = attStr(m.get("institution_id"));
+        if (bid == null || inst == null || ev == null || !EventSchedules.EVENTS.contains(ev)) {
+            return null;
+        }
+        String date = attStr(m.get("plan_date"));
+        String day = date != null && date.length() >= 10 ? date.substring(0, 10) : null;
+        Object br = m.get("base_rev");
+        int rev = br instanceof Number ? ((Number) br).intValue() : 0;
+        String time = attStr(m.get("start_time"));
+        String place = attStr(m.get("place"));
+        List<String> depts = new ArrayList<String>();
+        Object dn = m.get("attend_dept_names");
+        if (dn instanceof List) {
+            for (Object o : (List<?>) dn) {
+                if (attStr(o) != null) {
+                    depts.add(attStr(o));
+                }
+            }
+        }
+        Rec x = new Rec();
+        x.kind = ATTEND;
+        x.bid = bid;
+        x.step = ev;
+        x.stage = ev;
+        x.no = rev;
+        x.instId = inst;
+        x.instName = attStr(m.get("institution_name"));
+        x.id = "ATTN~" + bid + "~" + ev + "~" + (day == null ? "0" : day.replace("-", "")) + "~" + rev;
+        String label = EventSchedules.LABEL.get(ev);
+        x.label = label;
+        x.date = day;
+        x.text = nz(x.instName) + " " + label + " 일정 — 날짜 " + (day != null ? day : Boolean.TRUE.equals(m.get("tbd")) ? "미정" : "미입력")
+                + ", 시각 " + (time == null ? "미입력" : time) + ", 장소 " + (place == null ? "미입력" : place)
+                + ". 우리 은행 참석자: 대표 " + word(ATTEND_WORD, m.get("attend_ceo")) + ", 본부장 " + word(ATTEND_WORD, m.get("attend_exec_head"))
+                + ", 부장 " + word(ATTEND_WORD, m.get("attend_dept_head")) + (depts.isEmpty() ? "" : "(" + String.join("·", depts) + ")")
+                + ". 상태: " + word(EVENT_STATUS_WORD, m.get("event_status")) + ".";
+        x.free = joinFree(day, time, place, String.join(" ", depts));
+        return x;
+    }
+
+    /** 질문 기간 → 목록 API 창(각 ≤366일, 최신부터, 최대 ATTEND_WINDOWS). 기간이 없으면 오늘-245 ~ 오늘+120 한 창. */
+    static List<String[]> attendWindows(String from, String to, String today) {
+        int span = EventSchedules.MAX_RANGE_DAYS - 1;
+        LocalDate hi;
+        LocalDate lo;
+        if (from == null && to == null) {
+            hi = LocalDate.parse(today).plusDays(EventSchedules.DEFAULT_AHEAD_DAYS);
+            lo = hi.minusDays(span);
+        } else {
+            hi = to != null ? LocalDate.parse(to) : LocalDate.parse(from).plusDays(span);
+            lo = from != null ? LocalDate.parse(from) : hi.minusDays(span);
+        }
+        List<String[]> out = new ArrayList<String[]>();
+        LocalDate b = hi;
+        while (!b.isBefore(lo) && out.size() < ATTEND_WINDOWS) {
+            LocalDate a = b.minusDays(span);
+            if (a.isBefore(lo)) {
+                a = lo;
+            }
+            out.add(new String[]{a.toString(), b.toString()});
+            b = a.minusDays(1);
+        }
+        return out;
+    }
+
+    /** 변경 이유 틀은 메모·회의록용 — 일정 조각은 넣지 않는다(ArchiveChangeAnswer 369·515행이 비메모를 '이사회 회의록'으로 이름 붙인다). */
+    private static List<Rec> withoutAttend(List<Rec> recs) {
+        List<Rec> out = new ArrayList<Rec>();
+        for (Rec r : recs) {
+            if (!ATTEND.equals(r.kind)) {
+                out.add(r);
+            }
+        }
+        return out;
+    }
+
     private MinutesDoc load(BoardMinutes h, BoardMinutesAccess.Via via) {
         MinutesDoc d = new MinutesDoc();
         d.head = h;
@@ -1021,6 +1225,32 @@ public class ArchiveSearchService {
                 }
             }
         }
+        // NEXT 233 1-b — 질문에 일정·참석 낱말이 있을 때만(전 종류·넓히기·예시 질문에는 들지 않는다 — 기존 질문의 답이 바뀌지 않게). 판정은 원 화면 함수가 한다.
+        if (it.kinds.contains(ATTEND) && c.attendOk()) {
+            Set<String> seen = new HashSet<String>();
+            int n = 0;
+            outer:
+            for (String[] w : attendWindows(it.from, it.to, Times.todayKst())) {
+                for (Rec r : c.attendRows(w[0], w[1])) {
+                    if (!seen.add(r.id) || !it.instOk(r.instId)) {
+                        continue;
+                    }
+                    boolean inP = r.date == null ? it.from == null && it.to == null : it.inPeriod(r.date);
+                    if (!inP) {
+                        continue;
+                    }
+                    if (n >= ATTEND_CAP) {
+                        pool.truncated = true;
+                        break outer;
+                    }
+                    pool.recs.add(r);
+                    n++;
+                }
+            }
+            if (c.attendTruncated) {
+                pool.truncated = true;
+            }
+        }
         return pool;
     }
 
@@ -1123,7 +1353,7 @@ public class ArchiveSearchService {
      * 넘치면 비고 앞에서 끊는다. 메모·회의록은 예전처럼 낱말 둘레 발췌.
      */
     private static String extractText(Rec r, List<String> toks) {
-        if (!"SELECTION".equals(r.kind) && !"PLAN".equals(r.kind)) {
+        if (!"SELECTION".equals(r.kind) && !"PLAN".equals(r.kind) && !ATTEND.equals(r.kind)) {
             return ArchiveText.snippet(r.text, toks);
         }
         String s = r.text == null ? "" : r.text.replaceAll("\\s+", " ").trim();
@@ -1304,7 +1534,7 @@ public class ArchiveSearchService {
             // 그 기관·대상 기록은 EXTRACT_N 으로 자르지 않고 표 상한(ROWS_MAX)만 둔다. 쓸 기록이 없으면 null — 아래 기존 흐름으로 간다.
             List<String> targets = ArchiveChangeAnswer.targetsOf(p.question);
             if (!targets.isEmpty()) {
-                Ans ch = ArchiveChangeAnswer.build(ofKinds(pool.recs, ix), targets, ArchiveChangeAnswer.labelOf(p.question, targets), p.question);
+                Ans ch = ArchiveChangeAnswer.build(withoutAttend(ofKinds(pool.recs, ix)), targets, ArchiveChangeAnswer.labelOf(p.question, targets), p.question);
                 if (ch != null) {
                     ans = ch;
                     matched = new ArrayList<Rec>(ch.chg.used);
@@ -2306,6 +2536,8 @@ public class ArchiveSearchService {
             link = map("screen", "prep_detail", "bid_case_id", target.bid, "step_cd", target.step);
         } else if (minutes) {
             link = map("screen", "board_minutes", "minutes_id", target.minutesId);
+        } else if (ATTEND.equals(target.kind)) {
+            link = map("screen", "event_schedule", "bid_case_id", target.bid, "event_cd", target.step);   // 행사별 일정(주요 일정) 화면
         } else {
             link = map("screen", "inst_detail", "institution_id", target.instId,
                     "section", "SELECTION".equals(target.kind) ? "bank_contract" : "plan");
@@ -2598,10 +2830,11 @@ public class ArchiveSearchService {
                 }
             }
         }
-        if (seen.isEmpty()) {
+        List<Rec> recs = withoutAttend(new ArrayList<Rec>(seen.values()));
+        if (recs.isEmpty()) {
             return null;
         }
-        return ArchiveChangeAnswer.build(new ArrayList<Rec>(seen.values()), targets, ArchiveChangeAnswer.labelOf(q.getQuestion(), targets), q.getQuestion());
+        return ArchiveChangeAnswer.build(recs, targets, ArchiveChangeAnswer.labelOf(q.getQuestion(), targets), q.getQuestion());
     }
 
     // ── 예시 질문 ──────────────────────────────────────────────────────────

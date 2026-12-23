@@ -24,12 +24,21 @@ import java.util.regex.Pattern;
  * 상태는 기관 이름 사전 캐시(10분)뿐이다.
  *
  * <p>⚠️ 해석은 편의 기능이지 권한이 아니다 — 권한은 조각을 모을 때 따로 거른다(해석이 어떻든 권한 밖 기록은 풀에 들어가지 않는다).
- * ATTEND(참석) 종류는 이번 단계에 넣지 않는다.
+ * ATTEND(주요 일정·참석, NEXT 233 1-b)는 질문 낱말로만 켠다 — '전 종류'(kinds 빈 값)·본문 거르기(KINDS)에는 들지 않는다.
  */
 @Component
 public class ArchiveQueryIntent {
 
     public static final List<String> KINDS = Collections.unmodifiableList(Arrays.asList("MEMO", "MINUTES", "SELECTION", "PLAN"));
+    /** 주요 일정·참석 — 행사별 일정 화면과 같은 판정(ArchiveSearchService.Ctx.attendRows). */
+    public static final String ATTEND = "ATTEND";
+    /** 저장·이어받기·해석 한 줄이 아는 종류 전부. F_KINDS(121, 40자) 최장 "MEMO,MINUTES,SELECTION,PLAN,ATTEND" = 34자. */
+    static final List<String> ALL_KINDS = Collections.unmodifiableList(Arrays.asList("MEMO", "MINUTES", "SELECTION", "PLAN", ATTEND));
+    /**
+     * 낱말 '일정'은 단순 포함으로 찾지 않는다(security 12-23) — '일정액·일정한·일정하·일정비·일정 비율·일정 부분·일정 수준·일정 금액·일정 기간·일정 액'은
+     * 행사 일정이 아니다. 이런 질문이 ATTEND 로 바뀌면 이력 확인이 빠지기 때문이다.
+     */
+    private static final Pattern SCHEDULE_WORD = Pattern.compile("일정(?!액|한|하|비|\\s+(?:비율|부분|수준|금액|기간|액))");
     static final String QUESTION = "QUESTION";
     static final String FILTER = "FILTER";
     static final String NONE = "NONE";
@@ -43,7 +52,8 @@ public class ArchiveQueryIntent {
             {"SELECTION", "선정", "협약", "약정", "낙찰", "유찰", "주거래", "정해졌", "정해진"},   // 단독 '은행'·'금고'는 뺐다 — 거의 모든 질문에 들어가고 은행 이름(신한은행)을 지운다(qa P1-1)
             {"PLAN", "사업계획", "주요사업", "예산", "계획"},
             {"MINUTES", "회의록", "이사회", "발언"},
-            {"MEMO", "메모", "의견"}};
+            {"MEMO", "메모", "의견"},
+            {"ATTEND", "참석", "불참", "장소", "협약식", "몇 시", "몇시"}};   // '일정'은 SCHEDULE_WORD 로 따로 찾는다
     /** 앞에서부터 찾고 찾은 자리는 지운다(재작년 ⊃ 작년, 지지난해 ⊃ 지난해, 전년도 ⊃ 전년). */
     private static final String[][] REL = {{"재작년", "-2"}, {"지지난해", "-2"}, {"작년", "-1"}, {"지난해", "-1"},
             {"전년도", "-1"}, {"전년", "-1"}, {"올해", "0"}, {"금년", "0"}, {"이번해", "0"}, {"당해", "0"}};
@@ -102,8 +112,8 @@ public class ArchiveQueryIntent {
         /** 거르기에 쓰는 종류(전 종류면 전부). */
         String kindsCsv() {
             StringBuilder b = new StringBuilder();
-            for (String k : KINDS) {
-                if (kindOk(k)) {
+            for (String k : ALL_KINDS) {
+                if (ATTEND.equals(k) ? kinds.contains(k) : kindOk(k)) {
                     b.append(b.length() == 0 ? "" : ",").append(k);
                 }
             }
@@ -240,13 +250,19 @@ public class ArchiveQueryIntent {
             it.kindSource = FILTER;
         } else {
             String spaced = q.replaceAll("\\s+", " ");   // 낱말 사이 공백을 건너 붙은 글자('...이 사회...')가 종류로 잡히지 않게 — 종류 낱말은 띄어쓰기를 지킨 글에서 찾는다
+            String noCeremony = spaced.replace("협약식", " ");   // 행사 '협약식'의 '협약'이 금고 협약(SELECTION)으로 잡히지 않게
             for (String[] row : KIND_WORDS) {
+                String src = "SELECTION".equals(row[0]) ? noCeremony : spaced;
                 for (int i = 1; i < row.length; i++) {
-                    if (spaced.contains(row[i])) {
+                    if (src.contains(row[i])) {
                         it.kinds.add(row[0]);
                         it.kindHits.add(row[i]);
                     }
                 }
+            }
+            if (SCHEDULE_WORD.matcher(spaced).find()) {
+                it.kinds.add(ATTEND);
+                it.kindHits.add("일정");
             }
             if (!it.kinds.isEmpty()) {
                 it.kindSource = QUESTION;
@@ -580,7 +596,7 @@ public class ArchiveQueryIntent {
         }
         if (it.kinds.isEmpty()) {
             for (JsonNode k : st.path("kinds")) {
-                if (k.isTextual() && KINDS.contains(k.asText())) {
+                if (k.isTextual() && ALL_KINDS.contains(k.asText())) {
                     it.kinds.add(k.asText());
                 }
             }
@@ -663,6 +679,7 @@ public class ArchiveQueryIntent {
         KIND_LABEL.put("MINUTES", "이사회 회의록");
         KIND_LABEL.put("SELECTION", "금고 협약(협약 은행·약정 기간)");
         KIND_LABEL.put("PLAN", "사업계획");
+        KIND_LABEL.put(ATTEND, "주요 일정·참석 현황");
     }
 
     static String kindsText(java.util.Collection<String> kinds) {
@@ -670,7 +687,7 @@ public class ArchiveQueryIntent {
             return "모든 기록";
         }
         List<String> l = new ArrayList<String>();
-        for (String k : KINDS) {
+        for (String k : ALL_KINDS) {
             if (kinds.contains(k)) {
                 l.add(KIND_LABEL.get(k));
             }
